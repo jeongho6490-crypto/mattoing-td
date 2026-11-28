@@ -52,6 +52,7 @@
     <div class="card"><h3>참가자 <span class="muted" id="lbCount"></span></h3><ul class="plist" id="lbList"></ul>
       <p class="muted">자리(= 자리 미션 직업)는 시작할 때 무작위로 정해져요</p></div>
   </div>
+  <div class="card hidden" id="lbScore"><h3>🏅 오늘의 순위 <span class="muted">이 방에서 한 판들을 합친 점수 (1등 = 참가자 수만큼, 꼴등 = 1점)</span></h3><ol class="plist" id="lbScoreList"></ol></div>
   <div class="card hidden" id="lbWatch"><h3>진행 중인 판</h3><div class="watch-grid"><ul class="plist" id="lbRank"></ul><canvas id="lbWatchCv" width="723" height="543"></canvas></div></div>
   <div class="row center">
     <button class="big pink" data-act="mstart" id="lbStart">시작하기</button>
@@ -80,7 +81,7 @@
     <div class="col-main">
       <div class="board"><canvas id="cv"></canvas><div id="toasts"></div><div id="pausedTag" class="paused hidden">일시정지</div></div>
       <div class="actions">
-        <button class="pink" data-act="draw">뽑기 <small>100골드</small> <kbd>Q</kbd></button>
+        <button class="pink" data-act="draw">뽑기 <small id="drawCost">100골드</small> <kbd>Q</kbd></button>
         <button data-act="draw10">10번 뽑기 <kbd>E</kbd></button>
         <button data-act="mergeAll">한꺼번에 합성 <kbd>S</kbd></button>
         <button data-act="auto" id="bAuto">자동 합성 <kbd>R</kbd></button>
@@ -91,6 +92,7 @@
     <div class="col-side">
       <section class="card" id="monPanel"></section>
       <section class="card" id="holdPanel"></section>
+      <section class="card" id="cardPanel"></section>
       <section class="card" id="upPanel"></section>
     </div>
     <div class="col-side">

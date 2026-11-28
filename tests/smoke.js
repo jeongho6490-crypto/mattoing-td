@@ -219,11 +219,28 @@ for (const [diff, seed] of [[0, 1], [1, 2], [3, 3]]) {
   g.stage = 10; g.phase = 'wave'; g.cur = TD.stageOf(g, 10); g.toSpawn = 0; TD.step(g, TD.STEP);
   assert(g.stage === 11 && g.cards && g.cards.length === 3 && new Set(g.cards.map(c => c.k)).size === 3, '카드 3장');
   assert(!TD.chooseCard(g, 5) && TD.chooseCard(g, 0) && !g.cards && !TD.chooseCard(g, 0), '카드 고르기 1번');
-  for (let k = 0; k < TD.CARDS.length; k++) {
-    const h = TD.create({ seed: 52 }); h.cards = [{ k, j: 1 }];
-    const before = JSON.stringify([h.gold, h.gems, h.lives, h.picks, h.buff, h.bossCut]);
-    assert(TD.chooseCard(h, 0) && JSON.stringify([h.gold, h.gems, h.lives, h.picks, h.buff, h.bossCut]) !== before, '카드 효과 ' + k);
+  const st = h => JSON.stringify([h.gold, h.gems, h.lives, h.picks, h.buff, h.bossCut, h.slots.map(u => u && u.g)]);
+  for (let k = 0; k < TD.CARDS.length; k++) { // 모든 카드가 뭔가를 바꿈 (모 아니면 도는 꽝일 수 있음)
+    const h = TD.create({ seed: 52 }); TD.test.place(h, 1, 2); h.cards = [{ k, j: 1 }];
+    const before = st(h);
+    assert(TD.chooseCard(h, 0) && (st(h) !== before || TD.CARDS[k].n(0) === '모 아니면 도'), '카드 효과 ' + k);
   }
+  console.log('카드 수: ' + TD.CARDS.length + ' (' + Object.keys(TD.RAR).map(r => TD.RAR[r] + ' ' + TD.CARDS.filter(C => C.r === r).length).join(', ') + ')');
+  // 등급별로 고루 나옴 + 조건 안 맞는 카드는 안 나옴 (보스 약화 대기 중이면 보스 약화 X)
+  const cnt = {}, q = TD.create({ seed: 56 }); q.bossCut = 1;
+  for (let n = 0; n < 400; n++) { q.cards = null; q.st.x = 0; q.rerolls = 9; q.gems = 99; q.cards = []; TD.rerollCards(q); for (const c of q.cards) { const r = TD.CARDS[c.k].r; cnt[r] = (cnt[r] || 0) + 1; assert(TD.CARDS[c.k].n(0) !== '보스 약화', '조건 카드 제외'); } }
+  assert(cnt.c > cnt.r && cnt.r > cnt.l && cnt.l > 0 && cnt.x > 0, '등급 비율 ' + JSON.stringify(cnt));
+  // 다시 뽑기: 보석 10, 판당 3번
+  const rr = TD.create({ seed: 57 }); rr.cards = [{ k: 0, j: 0 }]; rr.gems = 100;
+  assert(TD.rerollCards(rr) && TD.rerollCards(rr) && TD.rerollCards(rr) && !TD.rerollCards(rr) && rr.gems === 70, '다시 뽑기 3번');
+  // 세트 효과: 같은 직업 카드 3장 → +30% 더
+  const sg = TD.create({ seed: 58 }), base = TD.create({ seed: 58 });
+  for (const k of [1, 1, 2]) { sg.cards = [{ k, j: 4 }]; TD.chooseCard(sg, 0); }
+  assert(sg.buff.setDone[4] && Math.abs(sg.buff.jd[4] - 0.8) < 1e-9, '세트 효과');
+  // 할인권·쌍둥이
+  const tw = TD.create({ seed: 60 }); tw.buff.twin = 1; TD.test.place(tw, 2, 1); TD.test.place(tw, 2, 1);
+  TD.mergeSame(tw, tw.slots.findIndex(Boolean)); assert(tw.slots.filter(u => u && u.g === 2).length === 2 && tw.buff.twin === 0, '쌍둥이 합성');
+  const ch = TD.create({ seed: 61 }); ch.buff.cheap = 2; TD.draw(ch); TD.draw(ch); TD.draw(ch); assert(ch.gold === 600 - 80 - 80 - 100, '뽑기 할인권');
   const a = TD.create({ seed: 53 }), b = TD.create({ seed: 53 }); a.cards = [{ k: 1, j: 2 }]; TD.chooseCard(a, 0);
   assert(Math.abs(TD.ustat(a, { j: 2, g: 0 }).dmg / TD.ustat(b, { j: 2, g: 0 }).dmg - 1.25) < 1e-9, '특훈 +25%');
   const c = TD.create({ seed: 54 }); c.bossCut = 1; c.stage = 10; TD.test.startNow(c);
@@ -232,5 +249,37 @@ for (const [diff, seed] of [[0, 1], [1, 2], [3, 3]]) {
   const x = TD.create({ seed: 55, xmas: true }), before = [x.gold, x.gems, x.picks.length];
   x.en.push({ gift: true, tr: {}, max: 1, hp: 1, d: 0 }); TD.test.killAll(x);
   assert(x.st.gifts === 1 && (x.gold === before[0] + 500 || x.gems === before[1] + 20 || x.picks.length === 1), '선물상자');
+}
+// 날씨: 10스테이지마다, 같은 wseed면 같은 날씨, 효과 적용
+{
+  const a = TD.create({ seed: 71, wseed: 5 }), b = TD.create({ seed: 72, wseed: 5 });
+  for (let s = 1; s <= 200; s += 10) assert(TD.weatherAt(a, s) === TD.weatherAt(b, s) && TD.weatherAt(a, s) === TD.weatherAt(a, s + 9), '날씨 같음 ' + s);
+  const seen = new Set(); for (let s = 1; s <= 2000; s += 10) seen.add(TD.weatherAt(a, s));
+  assert(['clear', 'rain', 'fog', 'wind', 'storm'].every(w => seen.has(w)) && !seen.has('snow'), '날씨 종류 ' + [...seen]);
+  const wi = TD.create({ seed: 71, wseed: 5, winter: true }); for (let s = 1; s <= 2000; s += 10) assert(TD.weatherAt(wi, s) !== 'rain', '겨울엔 비 대신 눈');
+  // 안개면 사거리 −10%, 비면 마법사 범위 +10%
+  const find = w => { for (let ws = 0; ws < 500; ws++) { const g = TD.create({ seed: 73, wseed: ws }); if (TD.weather(g) === w) return g; } };
+  const clear = find('clear'), fog = find('fog'), rain = find('rain'), storm = find('storm');
+  assert(Math.abs(TD.ustat(fog, { j: 1, g: 0 }).r / TD.ustat(clear, { j: 1, g: 0 }).r - 0.9) < 1e-9, '안개 사거리');
+  assert(Math.abs(TD.ustat(rain, { j: 2, g: 0 }).rad / TD.ustat(clear, { j: 2, g: 0 }).rad - 1.1) < 1e-9, '비 폭발 범위');
+  TD.test.startNow(storm); for (let n = 0; n < 30 * 14; n++) { TD.step(storm, TD.STEP); if (storm.ev.some(e => e.t === 'bolt')) break; storm.ev.length = 0; }
+  assert(storm.ev.some(e => e.t === 'bolt'), '뇌우 번개');
+}
+// 보스 기술: 왕젤리 분열, 블루스크린 멈춤
+{
+  const g = TD.create({ seed: 81 }); g.stage = 10; TD.test.startNow(g); TD.test.place(g, 0, 0);
+  for (let n = 0; n < 30 * 20 && !g.en.some(e => e.boss); n++) TD.step(g, TD.STEP);
+  const n0 = g.en.length; g.slots.forEach(u => u && (u.frz = 99)); // 또잉이를 멈춰 두고 기술만 확인
+  for (let n = 0; n < 30 * 7; n++) TD.step(g, TD.STEP);
+  assert(g.en.length > n0 && g.ev.some(e => e.t === 'bossSkill'), '젤리 분열');
+  const d = TD.create({ seed: 82 }); for (let k = 0; k < 5; k++) TD.test.place(d, k, 0);
+  d.en.push({ id: 1, mon: 60, boss: true, tr: {}, max: 1e9, hp: 1e9, sh: 0, d: 0, x: 0, y: 0, spd: 0, wave: false, stunT: 0, immT: 0, poT: 0, slT: 0, vuT: 0, skT: 8.99 });
+  TD.step(d, TD.STEP); assert(d.slots.filter(u => u && u.frz > 0).length === 3, '블루스크린 3마리');
+}
+// 마스코트: 40~60초마다 골드 60
+{
+  const g = TD.create({ seed: 91 }), gold = g.gold;
+  for (let n = 0; n < 30 * 41; n++) TD.step(g, TD.STEP);
+  assert(g.gold - gold >= 60 && g.ev.some(e => e.t === 'mascot'), '마스코트 골드');
 }
 console.log('OK');

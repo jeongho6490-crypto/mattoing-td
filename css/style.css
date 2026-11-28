@@ -114,6 +114,13 @@ table.hold td.jn{text-align:left;color:var(--fg)}
 .modal .box{background:var(--panel);border:1px solid var(--accent);border-radius:18px;padding:20px;max-width:640px;width:92%;max-height:86vh;overflow:auto}
 .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .cards button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 10px;min-height:150px}
+.cards button.rr{border-color:#4a90f0;box-shadow:0 0 12px rgba(74,144,240,.35)}
+.cards button.rl{border-color:#ffd34d;box-shadow:0 0 18px rgba(255,211,77,.55);background:linear-gradient(160deg,#3a2f18,#1e1a33)}
+.cards button.rx{border-color:#a45cff;box-shadow:0 0 14px rgba(164,92,255,.45);background:linear-gradient(160deg,#2c1840,#1e1a33)}
+.cards .crn{font-size:12px;padding:1px 8px;border-radius:9px;background:rgba(255,255,255,.1)}
+.cards .rr .crn{color:#8fc0ff}.cards .rl .crn{color:#ffd34d}.cards .rx .crn{color:#d0a8ff}
+.mycards{display:flex;flex-wrap:wrap;gap:4px;font-size:20px}.mycards span{cursor:help;border-radius:6px;padding:0 2px}
+.mycards .rr{background:rgba(74,144,240,.25)}.mycards .rl{background:rgba(255,211,77,.3)}.mycards .rx{background:rgba(164,92,255,.3)}
 .cards .ci{font-size:40px}.cards .cn{font-size:18px;color:#ffd6e4}.cards .cd{font-size:13px;color:#c9c3e6}
 .cheer{display:flex;gap:6px;margin-top:6px}.cheer button{flex:1;font-size:20px;padding:4px 0}
 .picks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}

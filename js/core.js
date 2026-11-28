@@ -195,32 +195,121 @@
     ['h15', '자정의 사냥꾼', '자정의 박쥐 왕 처치', g => g.st.midKill, { gems: 50 }],
   ].forEach(([id, n, d, ok, rw]) => MISSIONS.push({ id, k: 'secret', n, d, ok, rw }));
 
-  // 웨이브 카드: 10스테이지(보스)를 넘길 때마다 3장 중 1장. job 카드는 직업이 무작위로 붙음
+  // 웨이브 카드: 보스 스테이지를 넘길 때마다 3장 중 1장. 등급 c 일반 / r 희귀 / l 전설 / x 도박(위험+보상)
+  // job 카드는 직업이 무작위로 붙음. ok(g)가 false면 그 카드는 안 나옴. f가 글자를 돌려주면 결과 알림에 붙임
+  const RAR = { c: '일반', r: '희귀', l: '전설', x: '도박' }, RAR_W = [['c', 60], ['r', 22], ['x', 13], ['l', 5]];
+  const B = g => g.buff;
   const CARDS = [
-    { i: '⚔️', n: () => '모두 강하게', d: () => '모든 또잉이 공격력 +8%', f: g => { g.buff.dmg += 0.08; } },
-    { i: '💪', job: 1, n: j => JOBS[j].n + ' 특훈', d: j => JOBS[j].n + ' 공격력 +25%', f: (g, j) => { g.buff.jd[j] += 0.25; } },
-    { i: '⚡', job: 1, n: j => JOBS[j].n + ' 속공', d: j => JOBS[j].n + ' 공격 속도 +15%', f: (g, j) => { g.buff.jr[j] += 0.15; } },
-    { i: '🔭', n: () => '멀리 보기', d: () => '모든 또잉이 사거리 +8%', f: g => { g.buff.r += 0.08; } },
-    { i: '❤️', n: () => '튼튼한 정원', d: () => '목숨 +5', f: g => { g.lives += 5; g.lives0 += 5; } },
-    { i: '🩹', n: () => '보스 약화', d: () => '다음 보스 체력·보호막 −20%', f: g => { g.bossCut = 1; } },
-    { i: '💰', n: () => '용돈', d: () => '골드 +1,000', f: g => { g.gold += 1000; } },
-    { i: '💎', n: () => '보석 주머니', d: () => '보석 +30', f: g => { g.gems += 30; } },
-    { i: '🎟️', n: () => '에픽 초대장', d: () => '선택시민(에픽) 1번', f: g => { g.picks.push(3); } },
-    { i: '🍀', n: () => '대박 예감', d: () => '랜덤 합성 두 등급 상승 확률 +10% (최대 40%)', f: g => { g.buff.jump = Math.min(0.3, g.buff.jump + 0.1); } },
+    { r: 'c', i: '⚔️', n: () => '모두 강하게', d: () => '모든 또잉이 공격력 +8%', f: g => { B(g).dmg += 0.08; } },
+    { r: 'c', i: '💪', job: 1, n: j => JOBS[j].n + ' 특훈', d: j => JOBS[j].n + ' 공격력 +25%', f: (g, j) => { B(g).jd[j] += 0.25; } },
+    { r: 'c', i: '⚡', job: 1, n: j => JOBS[j].n + ' 속공', d: j => JOBS[j].n + ' 공격 속도 +15%', f: (g, j) => { B(g).jr[j] += 0.15; } },
+    { r: 'c', i: '🔭', n: () => '멀리 보기', d: () => '모든 또잉이 사거리 +8%', f: g => { B(g).r += 0.08; } },
+    { r: 'c', i: '❤️', n: () => '튼튼한 정원', d: () => '목숨 +5', f: g => { g.lives += 5; g.lives0 += 5; } },
+    { r: 'c', i: '🩹', n: () => '보스 약화', d: () => '다음 보스 체력·보호막 −20%', ok: g => !g.bossCut, f: g => { g.bossCut = 1; } },
+    { r: 'c', i: '💰', n: () => '용돈', d: () => '골드 +1,000', f: g => { g.gold += 1000; } },
+    { r: 'c', i: '💎', n: () => '보석 주머니', d: () => '보석 +30', f: g => { g.gems += 30; } },
+    { r: 'c', i: '🍀', n: () => '대박 예감', d: () => '랜덤 합성 두 등급 상승 확률 +10% (최대 40%)', ok: g => B(g).jump < 0.3, f: g => { B(g).jump = Math.min(0.3, B(g).jump + 0.1); } },
+    { r: 'c', i: '🎯', n: () => '급소 찌르기', d: () => '도적 치명타 확률 +10%', f: g => { B(g).crit += 0.1; } },
+    { r: 'c', i: '🧪', n: () => '진한 독', d: () => '연금술사 독 피해 +40%', f: g => { B(g).poison += 0.4; } },
+    { r: 'c', i: '💥', n: () => '큰 폭발', d: () => '마법사 폭발 범위 +20%', f: g => { B(g).rad += 0.2; } },
+    { r: 'c', i: '🔨', n: () => '묵직한 주먹', d: () => '무도가 기절 확률 +8%', f: g => { B(g).stun += 0.08; } },
+    { r: 'c', i: '🛡️', n: () => '갑옷 뚫기', d: () => '장갑 몬스터가 막는 피해 절반', ok: g => !B(g).armorHalf, f: g => { B(g).armorHalf = 1; } },
+    { r: 'c', i: '🔵', n: () => '보호막 깨기', d: () => '보호막에 주는 피해 +30%', f: g => { B(g).shDmg += 0.3; } },
+    { r: 'c', i: '⏳', n: () => '여유', d: () => '웨이브 대기시간 +5초 (최대 +15초)', ok: g => B(g).wait < 15, f: g => { B(g).wait += 5; } },
+    { r: 'c', i: '🧲', n: () => '이자', d: () => '스테이지 클리어 골드 +100', f: g => { B(g).interest += 100; } },
+    { r: 'c', i: '🎫', n: () => '뽑기 할인권', d: () => '다음 뽑기 30번은 80골드', f: g => { B(g).cheap += 30; } },
+    { r: 'r', i: '🎟️', n: () => '에픽 초대장', d: () => '선택시민(에픽) 1번', f: g => { g.picks.push(3); } },
+    { r: 'r', i: '🌟', n: () => '전설의 힘', d: () => '레전더리(와 히든의 레전더리 공격) 공격력 +20%', f: g => { B(g).leg += 0.2; } },
+    { r: 'r', i: '⭐', n: () => '승급권', d: () => '판에서 가장 높은 등급(레전더리 아래) 또잉이 1마리가 한 등급 위로', ok: g => g.slots.some(u => u && u.g < 5),
+      f: g => { let i = -1; g.slots.forEach((u, x) => { if (u && u.g < 5 && (i < 0 || u.g > g.slots[i].g)) i = x; }); const u = g.slots[i]; u.g++; u.cd = 0; ev(g, 'merge', { i, G: u.g }); return GRADES[u.g].n + ' ' + JOBS[u.j].n + '(으)로!'; } },
+    { r: 'r', i: '🔁', n: () => '아껴 쓰기', d: () => '합성할 때 10% 확률로 재료 1마리를 돌려받음 (최대 30%)', ok: g => B(g).refund < 0.3, f: g => { B(g).refund += 0.1; } },
+    { r: 'r', i: '👑', n: () => '특수보스 단골', d: () => '특수보스 대기시간 −30%', ok: g => B(g).spCd > 0.4, f: g => { B(g).spCd *= 0.7; } },
+    { r: 'r', i: '🩸', n: () => '처형', d: () => '체력 10% 이하인 일반 몬스터는 바로 쓰러짐', ok: g => !B(g).exec, f: g => { B(g).exec = 1; } },
+    { r: 'r', i: '❄️', n: () => '냉기 정원', d: () => '모든 몬스터 이동속도 −8% (최대 −24%)', ok: g => B(g).slow < 0.24, f: g => { B(g).slow += 0.08; } },
+    { r: 'l', i: '🔥', n: () => '각성', d: () => '모든 또잉이 공격력 +30%', f: g => { B(g).dmg += 0.3; } },
+    { r: 'l', i: '🖤', n: () => '검은 할인', d: () => '검정 또잉이 대가 목숨 −3', ok: g => B(g).hidDisc < 6, f: g => { B(g).hidDisc += 3; } },
+    { r: 'l', i: '🧿', n: () => '행운의 날', d: () => '반짝 또잉이·황금 몬스터 확률 2배', ok: g => !B(g).luck, f: g => { B(g).luck = 1; } },
+    { r: 'l', i: '👯', n: () => '쌍둥이 합성', d: () => '다음 같은 합성 결과가 2마리', f: g => { B(g).twin++; } },
+    { r: 'x', i: '😈', n: () => '악마의 거래', d: () => '목숨 −10 · 모든 공격력 +25%', ok: g => g.lives > 15, f: g => { g.lives -= 10; B(g).dmg += 0.25; } },
+    { r: 'x', i: '🎲', n: () => '모 아니면 도', d: () => '50%: 레전더리 선택시민 · 50%: 꽝', f: g => { if (g.rng() < 0.5) { g.picks.push(5); return '🎉 당첨! 레전더리'; } return '💨 꽝…'; } },
+    { r: 'x', i: '💸', n: () => '빚쟁이', d: () => '지금 골드 +3,000 · 다음 10스테이지는 클리어 골드 0', ok: g => !B(g).debt, f: g => { g.gold += 3000; B(g).debt = 10; } },
+    { r: 'x', i: '🏃', n: () => '폭주', d: () => '몬스터 이동속도 +10% · 클리어 골드 2배 (이번 판 내내)', ok: g => !B(g).rush, f: g => { B(g).rush = 1; } },
+    { r: 'x', i: '💘', job: 1, n: j => JOBS[j].n + ' 편애', d: j => JOBS[j].n + ' 공격력 +50% · 다른 직업 −10%', f: (g, j) => { B(g).jd = B(g).jd.map((v, x) => v + (x === j ? 0.5 : -0.1)); } },
   ];
+  const SET_JOB = c => CARDS[c.k].job ? c.j : -1; // 직업 카드 3장 → 세트 효과
   function offerCards(g) {
-    const ks = CARDS.map((_, k) => k);
-    for (let i = ks.length - 1; i > 0; i--) { const k = Math.floor(g.rng() * (i + 1)); [ks[i], ks[k]] = [ks[k], ks[i]]; }
-    g.cards = ks.slice(0, 3).map(k => ({ k, j: rndJob(g) })); g.cardsN++;
+    const pick = [];
+    for (let n = 0; n < 3; n++) {
+      let x = g.rng() * 100, r = 'c';
+      for (const [k, w] of RAR_W) { if (x < w) { r = k; break; } x -= w; }
+      let pool = CARDS.map((C, k) => k).filter(k => CARDS[k].r === r && !pick.includes(k) && (!CARDS[k].ok || CARDS[k].ok(g)));
+      if (!pool.length) pool = CARDS.map((C, k) => k).filter(k => CARDS[k].r === 'c' && !pick.includes(k) && (!CARDS[k].ok || CARDS[k].ok(g)));
+      pick.push(pool[Math.floor(g.rng() * pool.length)]);
+    }
+    g.cards = pick.map(k => ({ k, j: rndJob(g) })); g.cardsN++;
     ev(g, 'cards');
   }
-  const cardText = c => { const C = CARDS[c.k]; return { i: C.i, n: C.n(c.j), d: C.d(c.j) }; };
+  const cardText = c => { const C = CARDS[c.k]; return { i: C.i, n: C.n(c.j), d: C.d(c.j), r: C.r, rn: RAR[C.r] }; };
   function chooseCard(g, n) {
     const c = g.cards && g.cards[n];
     if (!c || g.over) return false;
-    CARDS[c.k].f(g, c.j); g.cards = null; g.st.cardsUsed++;
-    ev(g, 'card'); toast(g, `${cardText(c).i} ${cardText(c).n}: ${cardText(c).d}`);
+    const msg = CARDS[c.k].f(g, c.j); g.cards = null; g.st.cardsUsed++; g.cardLog.push(c);
+    const t = cardText(c);
+    ev(g, 'card', { r: t.r }); toast(g, `${t.i} ${t.n}: ${msg || t.d}`);
+    const j = SET_JOB(c);
+    if (j >= 0 && !B(g).setDone[j] && g.cardLog.filter(x => SET_JOB(x) === j).length >= 3) {
+      B(g).setDone[j] = 1; B(g).jd[j] += 0.3; ev(g, 'cardSet', { j }); toast(g, `🔗 세트 효과! ${JOBS[j].n} 카드 3장 → ${JOBS[j].n} 공격력 +30%`);
+    }
     return true;
+  }
+  // 다시 뽑기: 보석 10, 판당 3번
+  function rerollCards(g) {
+    if (!g.cards || g.over || g.rerolls <= 0) return false;
+    if (g.gems < 10) { toast(g, '보석이 부족해요'); return false; }
+    g.gems -= 10; g.rerolls--; offerCards(g);
+    return true;
+  }
+
+  // 날씨: 10스테이지마다 바뀜. wseed가 같으면(단체전) 모두 같은 날씨
+  const WEATHER = {
+    clear: { i: '☀️', n: '맑음', d: '특별한 효과 없음' },
+    rain: { i: '🌧️', n: '비', d: '마법사 폭발 범위 +10% · 연금술사 독 −20%' },
+    snow: { i: '🌨️', n: '눈', d: '몬스터 이동속도 −8%' },
+    fog: { i: '🌫️', n: '안개', d: '모든 사거리 −10% (거너 제외)' },
+    wind: { i: '🌬️', n: '바람', d: '몬스터 이동속도가 20초마다 −15%~+15% 오르내려요' },
+    storm: { i: '⛈️', n: '뇌우', d: '비 효과 + 12초마다 번개가 몬스터를 때려요 (일반 몬스터 체력 30%, 보스 5%)' },
+  };
+  const WX_W = [['clear', 35], ['rain', 20], ['fog', 15], ['wind', 15], ['storm', 15]];
+  function weatherAt(g, s) {
+    const blk = Math.floor((s - 1) / 10);
+    let x = rngMaker(g.wseed + blk * 7919)() * 100, w = 'clear';
+    for (const [k, v] of WX_W) { if (x < v) { w = k; break; } x -= v; }
+    return w === 'rain' && g.o.winter ? 'snow' : w;
+  }
+  const weather = g => weatherAt(g, Math.min(g.stage, g.N === Infinity ? g.stage : g.N));
+  const wet = g => { const w = weather(g); return w === 'rain' || w === 'storm'; };
+  const gust = g => weather(g) === 'wind' ? 0.15 * Math.sin(g.time / 20 * Math.PI * 2) : 0;
+  const wxSpd = g => { const w = weather(g); return w === 'snow' ? 0.92 : 1 + gust(g); };
+
+  // 보스 기술: 몬스터 번호별, cd초마다. 특수보스는 기술 없음
+  const BOSS_SK = {
+    10: { n: '젤리 분열', d: '6초마다 작은 젤리 2마리를 떨어뜨려요', cd: 6, f: (g, e) => minions(g, e, 1, 2, 0.05) },
+    20: { n: '부하 소환', d: '8초마다 버그 병정 3마리를 불러요', cd: 8, f: (g, e) => minions(g, e, 25, 3, 0.04) },
+    30: { n: '순간이동', d: '7초마다 앞으로 순간이동해요', cd: 7, f: (g, e) => { if (e.d + 220 < L - 500) e.d += 220; } },
+    40: { n: '흡혈', d: '5초마다 체력 6% 회복 (독에 걸리면 못 해요)', cd: 5, f: (g, e) => { if (e.poT <= 0) e.hp = Math.min(e.max, e.hp + e.max * 0.06); } },
+    50: { n: '돌 껍질', d: '10초마다 체력 20%만큼 보호막을 둘러요', cd: 10, f: (g, e) => { e.sh = Math.min(e.max * 0.5, e.sh + e.max * 0.2); e.shMax = Math.max(e.shMax, e.sh); } },
+    60: { n: '블루스크린', d: '9초마다 또잉이 3마리를 2.5초 멈춰요', cd: 9, f: g => freeze(g, 3) },
+  };
+  BOSS_SK[61] = BOSS_SK[62] = BOSS_SK[60]; BOSS_SK[63] = BOSS_SK[40];
+  function minions(g, e, mon, n, pct) {
+    for (let k = 0; k < n; k++) {
+      const c = spawnE(g, { mon, boss: false, last: false, hp: e.max * pct, sh: 0, spd: 130 * DIFFS[g.o.diff].spd, tr: {} }, { wave: e.wave });
+      c.d = Math.max(0, e.d - 18 * (k + 1)); [c.x, c.y] = posAt(c.d);
+    }
+  }
+  function freeze(g, n) {
+    const us = g.slots.map((u, i) => u ? i : -1).filter(i => i >= 0);
+    for (let k = 0; k < n && us.length; k++) { const i = us.splice(Math.floor(g.rng() * us.length), 1)[0]; g.slots[i].frz = 2.5; ev(g, 'frozen', { i }); }
   }
 
   // ---------- 스테이지 (특성은 스테이지 번호로 고정 시드 → 모두에게 같음) ----------
@@ -267,13 +356,16 @@
 
   // ---------- 상태 ----------
   function create(opt) {
-    const o = Object.assign({ night: false, xmas: false, diff: 1, mode: 0, gold0: 600, goldStage: 200, wait: 10, hpPct: 100, speed: 2, test: false, seed: (Date.now() ^ (Math.random() * 1e9)) >>> 0 }, opt);
+    const o = Object.assign({ night: false, xmas: false, winter: false, diff: 1, mode: 0, gold0: 600, goldStage: 200, wait: 10, hpPct: 100, speed: 2, test: false, seed: (Date.now() ^ (Math.random() * 1e9)) >>> 0 }, opt);
     return {
       o, night: !!o.night, rng: rngMaker(o.seed), stages: [], N: o.mode ? Infinity : DIFFS[o.diff].st, exStage: null, trueEnd: false, hidOffered: false,
       stage: 1, phase: 'wait', timer: o.wait, speed: o.speed, time: 0,
       gold: o.gold0, gems: 0, lives: o.mode ? 99 : DIFFS[o.diff].lv, lives0: o.mode ? 99 : DIFFS[o.diff].lv, // 무한 모드는 목숨 99
       slots: new Array(NS).fill(null), en: [], toSpawn: 0, spawnT: 0, cur: null,
-      buff: { dmg: 0, r: 0, jump: 0, jd: JOBS.map(() => 0), jr: JOBS.map(() => 0) }, cards: null, cardsN: 0, bossCut: 0, xmas: !!o.xmas,
+      buff: { dmg: 0, r: 0, jump: 0, jd: JOBS.map(() => 0), jr: JOBS.map(() => 0), crit: 0, poison: 0, rad: 0, stun: 0, armorHalf: 0, shDmg: 0, wait: 0, interest: 0, cheap: 0,
+        leg: 0, refund: 0, spCd: 1, exec: 0, slow: 0, hidDisc: 0, luck: 0, twin: 0, debt: 0, rush: 0, setDone: JOBS.map(() => 0) },
+      cards: null, cardsN: 0, cardLog: [], rerolls: 3, bossCut: 0, xmas: !!o.xmas, wseed: (o.wseed != null ? o.wseed : Math.imul(o.seed, 2654435761)) >>> 0,
+      mascJ: o.seed % 8, mascT: 40, boltT: 12,
       uid: 1, eid: 1, up: JOBS.map(() => [0, 0, 0]), picks: [], spCd: [0, 0, 0, 0, 0], auto: false, autoT: 0, mT: 0,
       st: { kills: 0, boss: 0, draws: 0, merges: 0, ups: 0, streak: 0, sp: 0, clutch: 0, sellLeg: 0, konami: 0, hidden: 0, shiny: 0, golden: 0, sells: 0, quick: 0, bossFast: 0, infSt: 0, spk1: 0, spk2: 0, spk3: 0, spk4: 0, spk5: 0, maxU: 0, bossLeak: 0, lucky: 0, fake: 0, rainbow: 0, shadow: 0, ghost: 0, stars: 0, midnight: 0, midKill: 0, gifts: 0, cardsUsed: 0 }, leaked: false,
       mdone: {}, mready: {}, dps: [], ev: [], over: null,
@@ -290,13 +382,15 @@
     return i;
   }
 
+  const drawCost = g => g.buff.cheap > 0 ? 80 : 100; // 할인권 카드면 80 (골드는 늘 20의 배수)
   function draw(g, quiet) {
     if (g.over) return false;
-    if (g.gold < 100) { if (!quiet) toast(g, '골드가 부족해요'); return false; }
+    const cost = drawCost(g);
+    if (g.gold < cost) { if (!quiet) toast(g, '골드가 부족해요'); return false; }
     const i = place(g, rndJob(g), 0);
     if (i < 0) { if (!quiet) toast(g, '칸이 가득 찼어요'); return false; }
-    g.gold -= 100; g.st.draws++;
-    if (g.rng() < 0.01) { g.slots[i].shiny = true; g.st.shiny++; ev(g, 'shiny', { i }); toast(g, '✨ 반짝 또잉이! 합성 재료로 쓰면 한 등급 더 올라가요'); }
+    g.gold -= cost; g.st.draws++; if (g.buff.cheap > 0) g.buff.cheap--;
+    if (g.rng() < 0.01 * (g.buff.luck ? 2 : 1)) { g.slots[i].shiny = true; g.st.shiny++; ev(g, 'shiny', { i }); toast(g, '✨ 반짝 또잉이! 합성 재료로 쓰면 한 등급 더 올라가요'); }
     const r = g.rng(), gem = r < 0.75 ? 1 : r < 0.95 ? 2 : 3;
     g.gems += gem; ev(g, 'draw', { i, gem });
     return true;
@@ -315,7 +409,12 @@
     const G = Math.min(5, u.g + 1 + (u.shiny || g.slots[k].shiny ? 1 : 0)); // 반짝이 섞이면 한 등급 더
     g.slots[k] = null; g.slots[i] = null; place(g, rndJob(g), G, i);
     g.st.merges++; ev(g, 'merge', { i, G, quiet });
+    if (g.buff.twin > 0) { g.buff.twin--; const t = place(g, rndJob(g), G); if (t >= 0) { ev(g, 'merge', { i: t, G }); toast(g, '👯 쌍둥이 합성! ' + GRADES[G].n + ' 하나 더'); } }
+    refund(g, u);
     return true;
+  }
+  function refund(g, u) { // 아껴 쓰기 카드: 재료 1마리 돌려받기
+    if (g.buff.refund && g.rng() < g.buff.refund && place(g, u.j, u.g) >= 0) toast(g, '🔁 아껴 쓰기: 재료 1마리를 돌려받았어요');
   }
   function mergeRainbow(g, i, quiet) {
     const ks = g.slots.map((v, x) => v && x !== i && v.g === 6 ? x : -1).filter(x => x >= 0).slice(0, 2);
@@ -338,6 +437,7 @@
     const jump = u.g <= 3 && g.rng() < 0.1 + g.buff.jump, G = Math.min(5, u.g + (jump ? 2 : 1) + (shiny ? 1 : 0));
     place(g, rndJob(g), G, i);
     g.st.merges++; ev(g, 'merge', { i, G, jump });
+    refund(g, u);
     if (jump) toast(g, '대박! 두 등급 상승 → ' + GRADES[G].n);
     return true;
   }
@@ -363,7 +463,7 @@
   function swap(g, a, b) { [g.slots[a], g.slots[b]] = [g.slots[b], g.slots[a]]; }
 
   // 히든 직업: 레전더리 8직업 1마리씩 소모 + 목숨 10(무한 모드 7) → 검정 또잉이 (목숨이 대가 이하면 불가)
-  const hidCost = g => g.o.mode ? 7 : 10;
+  const hidCost = g => Math.max(1, (g.o.mode ? 7 : 10) - g.buff.hidDisc);
   const canHidden = g => !g.over && g.lives > hidCost(g) && JOBS.every((_, j) => g.slots.some(u => u && u.j === j && u.g === 5));
   function unlockHidden(g) {
     if (!canHidden(g)) { toast(g, g.lives <= hidCost(g) ? `목숨이 ${hidCost(g)}보다 많아야 열 수 있어요` : '8직업 레전더리가 1마리씩 필요해요'); return false; }
@@ -379,7 +479,7 @@
     g.st.konami |= k;
     if (k === 1) g.gems += 30;
     else if (k === 2) g.gold += 500;
-    else if (k === 4) { for (let n = 0; n < 10; n++) { g.gold += 100; if (!draw(g, true)) { g.gold -= 100; break; } } }
+    else if (k === 4) { for (let n = 0; n < 10; n++) { const c = drawCost(g); g.gold += c; if (!draw(g, true)) { g.gold -= c; break; } } }
     else g.spCd = g.spCd.map(() => 0);
     ev(g, 'secret', { k });
     return true;
@@ -422,7 +522,7 @@
     if (g.spCd[k] > 0) { toast(g, '아직 쿨타임이에요'); return false; }
     const S = SPECIAL[k], D = DIFFS[g.o.diff], hp = S.hp * D.m * g.o.hpPct / 100;
     spawnE(g, { mon: S.mon, boss: true, last: false, hp, sh: 0, spd: S.spd * D.spd, tr: {} }, { special: k + 1, wave: false });
-    g.spCd[k] = SP_CD; ev(g, 'special', { k });
+    g.spCd[k] = SP_CD * g.buff.spCd; ev(g, 'special', { k });
     return true;
   }
 
@@ -449,6 +549,12 @@
     }
     if (g.night && i != null && LIT[i]) s.r *= 1.1;
     s.dmg *= 1 + g.buff.dmg + g.buff.jd[u.j]; s.rate *= 1 + g.buff.jr[u.j]; s.r *= 1 + g.buff.r; // 웨이브 카드
+    if (G === 5) s.dmg *= 1 + g.buff.leg;
+    if (u.j === 2) s.rad *= (1 + g.buff.rad) * (wet(g) ? 1.1 : 1);
+    if (u.j === 3) s.crit += g.buff.crit;
+    if (u.j === 5) s.stun += g.buff.stun;
+    if (u.j === 6) s.poison *= (1 + g.buff.poison) * (wet(g) ? 0.8 : 1);
+    if (weather(g) === 'fog' && s.r < 2000) s.r *= 0.9;
     return s;
   }
 
@@ -468,16 +574,17 @@
   function hit(g, e, a, o, src) {
     if (e.dead || a <= 0) return;
     if (e.tr.evade && !o.noEvade && g.rng() < 0.25) return;
-    if (e.tr.armor && !o.noArmor) a = Math.max(a * 0.25, a - (8 + 1.8 * g.stage));
+    if (e.tr.armor && !o.noArmor) a = Math.max(a * 0.25, a - (8 + 1.8 * g.stage) * (g.buff.armorHalf ? 0.5 : 1));
     if (e.vuT > 0) a *= 1 + e.vuM;
     if (o.bossM && e.boss) a *= o.bossM;
     let dealt = a;
     if (e.sh > 0 && !o.noShield) {
-      const f = (o.pierce ? 0.5 : 1) * (1 + (o.shB || 0)), s = a * f;
+      const f = (o.pierce ? 0.5 : 1) * (1 + (o.shB || 0)) * (1 + g.buff.shDmg), s = a * f;
       if (s <= e.sh) { e.sh -= s; if (src) src.dmg += a; return; }
       a -= e.sh / f; e.sh = 0;
     }
     e.hp -= a;
+    if (g.buff.exec && !e.boss && e.hp > 0 && e.hp < e.max * 0.1) e.hp = 0; // 처형 카드
     if (src) src.dmg += dealt;
     if (e.hp <= 0) kill(g, e, src);
   }
@@ -639,20 +746,25 @@
     ev(g, 'wave', { s: g.stage, boss: S.boss });
   }
   function clearWave(g) {
-    g.gold += g.o.goldStage;
+    const gain = g.buff.debt > 0 ? 0 : (g.o.goldStage + g.buff.interest) * (g.buff.rush ? 2 : 1);
+    if (g.buff.debt > 0) g.buff.debt--;
+    g.gold += gain;
     if (g.cur && !g.cur.boss && !g.leaked && g.time - g.waveT0 <= 20) g.st.quick = 1;
     g.st.streak = g.leaked ? 0 : g.st.streak + 1;
     g.dps = [];
     g.slots.forEach(u => { if (u && (u.dmg || u.kl)) g.dps.push({ j: u.j, G: u.g, dmg: u.dmg, kl: u.kl }); if (u) u.dmg = u.kl = 0; });
     g.dps.sort((a, b) => b.dmg - a.dmg);
-    ev(g, 'clear', { s: g.stage, gold: g.o.goldStage });
+    ev(g, 'clear', { s: g.stage, gold: gain });
     if (g.stage >= g.N && !g.exStage && g.lives === g.lives0) { // 목숨을 하나도 안 잃고 마지막까지 → 진짜 최종 보스
       const L = stageOf(g, g.N), hp = L.hp * 2.5;
       g.exStage = { s: g.N + 1, boss: true, last: false, ex: true, tr: { shield: 1, regen: 1, armor: 1 }, hp, sh: hp * 0.5, star: 0, mon: 61, count: 1, spd: 55, gap: 0.65 };
-      g.stage++; g.phase = 'wait'; g.timer = g.o.wait;
+      g.stage++; g.phase = 'wait'; g.timer = g.o.wait + g.buff.wait;
       ev(g, 'extra'); toast(g, '목숨을 하나도 잃지 않았어요… 진짜 최종 보스가 깨어납니다!');
     } else if (g.stage >= g.N) end(g, 'win');
-    else { g.stage++; g.phase = 'wait'; g.timer = g.o.wait; if (g.o.mode) g.st.infSt = g.stage; if (g.cur && g.cur.boss) offerCards(g); }
+    else {
+      g.stage++; g.phase = 'wait'; g.timer = g.o.wait + g.buff.wait; if (g.o.mode) g.st.infSt = g.stage; if (g.cur && g.cur.boss) offerCards(g);
+      if (g.stage % 10 === 1) { const w = WEATHER[weather(g)]; ev(g, 'weather'); toast(g, `${w.i} 날씨가 바뀌었어요: ${w.n} — ${w.d}`); }
+    }
   }
 
   function counts(g) {
@@ -701,13 +813,14 @@
       if (g.spawnT <= 0) {
         const e = spawnE(g, g.cur);
         if (g.cur.boss && g.bossCut) { g.bossCut = 0; e.hp *= 0.8; e.max *= 0.8; e.sh *= 0.8; e.shMax *= 0.8; toast(g, '🩹 보스 약화 카드 적용: 체력 −20%'); }
-        if (!g.cur.boss && g.rng() < 0.01) { e.golden = true; e.spd *= 1.8; ev(g, 'goldenSpawn'); toast(g, '💰 황금 몬스터 등장! 도망가기 전에 잡아요'); }
+        if (!g.cur.boss && g.rng() < 0.01 * (g.buff.luck ? 2 : 1)) { e.golden = true; e.spd *= 1.8; ev(g, 'goldenSpawn'); toast(g, '💰 황금 몬스터 등장! 도망가기 전에 잡아요'); }
         else if (g.night && !g.cur.boss && g.rng() < 0.02) { e.ghost = true; }
         else if (g.xmas && !g.cur.boss && g.rng() < 0.03) { e.gift = true; }
         else if (!g.cur.boss && g.rng() < 0.001) { e.fake = true; e.fj = rndJob(g); e.spd *= 1.5; ev(g, 'goldenSpawn'); toast(g, '👻 또잉이…? 가짜 또잉이가 나타났어요! 잡으면 레전더리'); }
         g.toSpawn--; g.spawnT += g.cur.gap;
       }
     }
+    const spdM = (1 - g.buff.slow) * (g.buff.rush ? 1.1 : 1) * wxSpd(g);
     for (const e of g.en) {
       if (e.dead) continue;
       if (e.stunT > 0) { e.stunT -= dt; if (e.stunT <= 0) e.immT = 0.5; } else if (e.immT > 0) e.immT -= dt;
@@ -715,12 +828,15 @@
       if (e.vuT > 0) e.vuT -= dt;
       if (e.poT > 0) { e.poT -= dt; hit(g, e, e.poD * dt, { noEvade: 1, noArmor: 1 }, e.poSrc); if (e.dead) continue; }
       else if (e.tr.regen && e.hp < e.max) e.hp = Math.min(e.max, e.hp + e.max * 0.025 * dt);
-      if (e.stunT <= 0) e.d += e.spd * (e.slT > 0 ? e.slM : 1) * (e.tr.rage && e.hp < e.max * 0.5 ? 1.6 : 1) * dt;
+      if (e.stunT <= 0) e.d += e.spd * (e.slT > 0 ? e.slM : 1) * (e.tr.rage && e.hp < e.max * 0.5 ? 1.6 : 1) * spdM * dt;
+      const sk = e.boss && !e.special && BOSS_SK[e.mon];
+      if (sk && (e.skT = (e.skT || 0) + dt) >= sk.cd) { e.skT = 0; sk.f(g, e); ev(g, 'bossSkill', { x: e.x, y: e.y, n: sk.n }); }
       if (e.d >= L) { leak(g, e); if (g.over) return; continue; }
       [e.x, e.y] = posAt(e.d);
     }
     for (let i = 0; i < NS; i++) {
       const u = g.slots[i]; if (!u) continue;
+      if (u.frz > 0) { u.frz -= dt; continue; } // 블루스크린에 멈춤
       if (u.g >= 6) { // 히든·무지개: 8직업 레전더리 공격을 각자 쿨타임으로 모두
         if (!u.cds) u.cds = JOBS.map(() => 0);
         for (let jj = 0; jj < JOBS.length; jj++) {
@@ -735,6 +851,12 @@
     if (g.en.some(e => e.dead)) g.en = g.en.filter(e => !e.dead);
     if (g.phase === 'wave' && g.toSpawn === 0 && !g.en.some(e => e.wave)) clearWave(g);
     for (let k = 0; k < 5; k++) if (g.spCd[k] > 0) g.spCd[k] -= dt;
+    if (weather(g) === 'storm' && (g.boltT -= dt) <= 0) { // ⛈️ 번개
+      g.boltT = 12;
+      const ts = g.en.filter(e => !e.dead && !e.special && !e.midnight);
+      if (ts.length) { const e = ts[Math.floor(g.rng() * ts.length)]; ev(g, 'bolt', { x: e.x, y: e.y }); hit(g, e, e.max * (e.boss ? 0.05 : 0.3), { noArmor: 1, noEvade: 1 }, null); }
+    }
+    if ((g.mascT -= dt) <= 0) { g.mascT = 40 + g.rng() * 20; g.gold += 60; ev(g, 'mascot'); } // 🐾 마스코트가 주워 온 골드
     if (g.gold === 7700 && !g.st.lucky) { // 잭팟: 골드가 정확히 7,700 (골드는 늘 20의 배수라 맞출 수 있음)
       g.st.lucky = 1; g.gold += 7700; ev(g, 'jackpot'); toast(g, '🎰 잭팟!! 골드가 정확히 7,700 → +7,700골드');
     }
@@ -779,7 +901,7 @@
   };
 
   root.TD = {
-    W: M.W, H: M.H, L, PTS, SLOTS, NS, ORDER, LIT, LAMP_R, star, midnight, CARDS, cardText, chooseCard, posAt, STEP: 1 / 30,
+    W: M.W, H: M.H, L, PTS, SLOTS, NS, ORDER, LIT, LAMP_R, star, midnight, CARDS, RAR, cardText, chooseCard, rerollCards, WEATHER, weather, weatherAt, gust, BOSS_SK, drawCost, posAt, STEP: 1 / 30,
     JOBS, GRADES, DIFFS, SPEEDS, TRAITS, MONS, SPECIAL, SP_CD, UPG, MISSIONS,
     create, step, draw, draw10, mergeSame, mergeRandom, mergeAll, sell, swap, upgrade, upCost, pick, summonSpecial,
     ustat, counts, rewardText, seatJob, claim, claimAll, stageOf, canHidden, hidCost, unlockHidden, secret, HID_MUL, RAIN_MUL, snap, unsnap, test,
