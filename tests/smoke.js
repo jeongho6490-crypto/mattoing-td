@@ -346,7 +346,8 @@ for (const [diff, seed] of [[0, 1], [1, 2], [3, 3]]) {
     const [x, y] = TD.posAt(d0); g.en.push({ id: 1, mon: 1, boss: false, d: d0, x, y, hp: 1e9, max: 1e9, sh: 0, shMax: 0, spd: 100, tr: {}, rad: 22, wave: true, t0: 0, stunT: 0, immT: 0, poT: 0, slT: 0, vuT: 0, dead: false });
     for (let n = 0; n < 15; n++) TD.step(g, TD.STEP); return g.en[0].d - d0; };
   let dz = -1; for (let d = 0; d < TD.L; d += 20) { const [x, y] = TD.posAt(d); if (TD.inZG(x, y) && TD.inZG(...TD.posAt(d + 60))) { dz = d; break; } }
-  assert(dz > 0 && Math.abs(run(dz) / run(300) - 0.7) < 0.02, '무중력에선 30% 느림');
+  assert(dz > 0 && Math.abs(run(dz) / run(300) - TD.ZG_SPD) < 0.02 && TD.ZG_SPD === 0.5, '무중력에선 절반 속도');
+  const sp = run(300); TD.useMap(0); assert(Math.abs(sp / run(300) - 1.1) < 1e-9, '우주는 늘 10% 빠름'); TD.useMap(3);
   TD.useMap(0);
   assert(TD.resLv(99) === 0 && TD.resLv(100) === 1 && TD.resLv(2000) === 3 && TD.resLv(10, true) === 2, '연구 단계');
   const hp = res => { const g = TD.create({ seed: 1, res }); g.en.push({ id: 1, mon: 5, boss: false, d: 10, x: 0, y: 0, hp: 1000, max: 1000, sh: 0, shMax: 0, spd: 0, tr: {}, rad: 22, wave: false, t0: 0, stunT: 0, immT: 0, poT: 0, slT: 0, vuT: 0, dead: false });

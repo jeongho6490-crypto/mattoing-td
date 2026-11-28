@@ -772,6 +772,8 @@
     if (M.ZG && M.ZG.length) {
       const xs = M.ZG.map(k => +k.split(',')[0]), cy = +M.ZG[0].split(',')[1], x0 = Math.min(...xs) * CW, x1 = (Math.max(...xs) + 1) * CW;
       c.strokeStyle = 'rgba(210,150,255,.8)'; c.lineWidth = 2; c.setLineDash([10, 7]); c.strokeRect(x0 + 2, cy * CH + CH * 0.1, x1 - x0 - 4, CH * 0.8); c.setLineDash([]);
+      c.font = 'bold 20px sans-serif'; c.fillStyle = 'rgba(255,240,255,.95)'; c.strokeStyle = 'rgba(40,10,80,.8)'; c.lineWidth = 4; const lb = '🌌 무중력 · 몬스터 속도 −50%';
+      c.strokeText(lb, x0 + 14, cy * CH + CH * 0.1 + 24); c.fillText(lb, x0 + 14, cy * CH + CH * 0.1 + 24);
     }
     // 5) 운석 칸
     for (const [cx, cy, k] of M.DECO || []) if (k === 'M') {

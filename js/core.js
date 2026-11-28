@@ -22,6 +22,7 @@
     if (root.TD) Object.assign(root.TD, { L, PTS, SLOTS, NS, ORDER, LIT, LAMP_R: M.lampR, mapId: M.id });
   }
   useMap(M.id || 0);
+  const ZG_SPD = 0.5; // 🌌 무중력 구간 이동속도 배율
   const inZG = (x, y) => ZGS.size > 0 && ZGS.has(Math.floor(x / M.CW) + ',' + Math.floor(y / M.CH));
   // 🧪 몬스터 연구: 그 몬스터를 모든 판 합쳐 많이 잡을수록 주는 피해 증가 (단계는 판 시작 때 o.res 로 받음)
   const RES_N = [0, 100, 500, 2000], RES_NB = [0, 3, 10, 30], RES_B = [0, 0.03, 0.06, 0.1];
@@ -900,7 +901,7 @@
       const q = g.gq.shift(); g.gqT = 1.5;
       const e = spawnE(g, { mon: q.mon, boss: false, last: false, hp: q.hp, sh: 0, spd: q.spd, tr: q.tr }, { grudge: q.lv }); e.rad = 22 + 4 * q.lv;
     }
-    const spdM = (1 - g.buff.slow) * (g.buff.rush ? 1.1 : 1) * wxSpd(g);
+    const spdM = M.spd * (1 - g.buff.slow) * (g.buff.rush ? 1.1 : 1) * wxSpd(g);
     for (const e of g.en) {
       if (e.dead) continue;
       if (e.stunT > 0) { e.stunT -= dt; if (e.stunT <= 0) e.immT = 0.5; } else if (e.immT > 0) e.immT -= dt;
@@ -908,7 +909,7 @@
       if (e.vuT > 0) e.vuT -= dt;
       if (e.poT > 0) { e.poT -= dt; hit(g, e, e.poD * dt, { noEvade: 1, noArmor: 1 }, e.poSrc); if (e.dead) continue; }
       else if (e.tr.regen && e.hp < e.max) e.hp = Math.min(e.max, e.hp + e.max * 0.025 * dt);
-      if (e.stunT <= 0) e.d += e.spd * (e.slT > 0 ? e.slM : 1) * (e.tr.rage && e.hp < e.max * 0.5 ? 1.6 : 1) * (inZG(e.x, e.y) ? 0.7 : 1) * spdM * dt;
+      if (e.stunT <= 0) e.d += e.spd * (e.slT > 0 ? e.slM : 1) * (e.tr.rage && e.hp < e.max * 0.5 ? 1.6 : 1) * (inZG(e.x, e.y) ? ZG_SPD : 1) * spdM * dt;
       const sk = e.boss && !e.special && BOSS_SK[e.mon];
       if (sk && (e.skT = (e.skT || 0) + dt) >= sk.cd) { e.skT = 0; sk.f(g, e); ev(g, 'bossSkill', { x: e.x, y: e.y, n: sk.n }); }
       if (e.heal && (e.hlT = (e.hlT || 0) + dt) >= 3) { // 🍄 치유 버섯
@@ -1016,6 +1017,6 @@
     W: M.W, H: M.H, L, PTS, SLOTS, NS, ORDER, LIT, LAMP_R: M.lampR, mapId: M.id, useMap, buy, SHOP, star, midnight, CARDS, RAR, cardText, chooseCard, rerollCards, WEATHER, weather, weatherAt, gust, BOSS_SK, drawCost, posAt, STEP: 1 / 30,
     JOBS, GRADES, DIFFS, SPEEDS, TRAITS, MONS, SPECIAL, SP_CD, UPG, MISSIONS,
     create, step, draw, draw10, mergeSame, mergeRandom, mergeAll, sell, swap, upgrade, upCost, pick, summonSpecial,
-    ustat, counts, rewardText, seatJob, claim, claimAll, stageOf, canHidden, hidCost, unlockHidden, secret, HID_MUL, RAIN_MUL, snap, unsnap, test, NEWMOB, invHid, FISH, fish, hasPond, inZG, RES_N, RES_NB, RES_B, resLv,
+    ustat, counts, rewardText, seatJob, claim, claimAll, stageOf, canHidden, hidCost, unlockHidden, secret, HID_MUL, RAIN_MUL, snap, unsnap, test, NEWMOB, invHid, FISH, fish, hasPond, inZG, ZG_SPD, RES_N, RES_NB, RES_B, resLv,
   };
 })(window);
