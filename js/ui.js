@@ -11,7 +11,7 @@
   const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'K' : Math.round(n).toLocaleString();
   const pct = v => Math.round(v * 100) + '%';
   const mmss = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-  const gName = (j, G) => T.GRADES[G].n + ' ' + T.JOBS[j].n;
+  const gName = (j, G) => G === 6 ? '히든 · 검정 또잉이' : T.GRADES[G].n + ' ' + T.JOBS[j].n;
   const urls = {};
   const uimg = (j, G) => urls[j + '_' + G] || (urls[j + '_' + G] = ART.unit(j, G).toDataURL());
   const mimg = id => urls['m' + id] || (urls['m' + id] = ART.mon(id).toDataURL());
@@ -19,22 +19,23 @@
   const SLOT_AT = {};
   T.SLOTS.forEach(([x, y], i) => { SLOT_AT[Math.floor(x / M.CW) + ',' + Math.floor(y / M.CH)] = i; });
 
-  let g = null, paused = false, sel = -1, drag = null, fx = [], modalKind = null, lastPicks = 0, misTab = 'combo', flash = 0;
+  let g = null, paused = false, sel = -1, drag = null, fx = [], modalKind = null, lastPicks = 0, misTab = 'combo', flash = 0, flashCol = '255,60,80';
   const bounce = {};
 
   // ---------- 처음 화면 ----------
   const opts = (arr, cur) => arr.map((v, i) => `<option value="${v[0]}"${v[0] === cur ? ' selected' : ''}>${v[1]}</option>`).join('');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // 설정 입력칸: 처음 화면(o-)과 대기실(l-)이 같은 걸 씀
-  const OPTF = [['speed', '속도'], ['diff', '난이도'], ['gold0', '시작 골드', 0, 9999, 600], ['goldStage', '스테이지당 골드', 0, 9999, 200], ['wait', '웨이브 대기(초)', 1, 120, 10], ['hpPct', '몬스터 체력(%)', 10, 1000, 100]];
+  const OPTF = [['speed', '속도'], ['diff', '난이도'], ['mode', '모드'], ['gold0', '시작 골드', 0, 9999, 600], ['goldStage', '스테이지당 골드', 0, 9999, 200], ['wait', '웨이브 대기(초)', 1, 120, 10], ['hpPct', '몬스터 체력(%)', 10, 1000, 100]];
   // 칩으로 고르고, 골드·대기·체력은 직접 입력도 됨. 값은 각 항목의 input(#px-k)에 들어 있음
   const PRESET = {
     speed: T.SPEEDS.map(s => [s, 'x' + s]), diff: T.DIFFS.map((d, i) => [i, d.n, `체력 ×${d.m} · ${d.st}스테이지`]),
+    mode: [[0, '일반'], [1, '무한', '목숨이 0이 될 때까지 계속. 60스테이지 이후에도 몬스터가 계속 강해져요']],
     gold0: [300, 600, 1000, 2000], goldStage: [100, 200, 300, 500], wait: [5, 10, 15, 30, 60], hpPct: [50, 100, 150, 200, 300],
   };
   const optFields = px => OPTF.map(([k, n, a, b, d]) => `<div class="opt"><div class="opt-name">${n}</div><div class="chips">
     ${PRESET[k].map(p => [].concat(p)).map(([v, l = v, tip]) => `<button type="button" class="chip" data-act="chip" data-px="${px}" data-k="${k}" data-v="${v}"${tip ? ` title="${tip}"` : ''}>${l}</button>`).join('')}
-    ${a != null ? `<input id="${px}-${k}" class="chip-in" type="number" min="${a}" max="${b}" value="${d}" data-px="${px}">` : `<input id="${px}-${k}" type="hidden" value="${k === 'speed' ? 2 : 1}">`}</div></div>`).join('');
+    ${a != null ? `<input id="${px}-${k}" class="chip-in" type="number" min="${a}" max="${b}" value="${d}" data-px="${px}">` : `<input id="${px}-${k}" type="hidden" value="${{ speed: 2, diff: 1 }[k] || 0}">`}</div></div>`).join('');
   const syncChips = px => OPTF.forEach(([k]) => {
     const v = String($(px + '-' + k).value);
     document.querySelectorAll(`.chip[data-px="${px}"][data-k="${k}"]`).forEach(b => b.classList.toggle('on', b.dataset.v === v));
@@ -47,7 +48,7 @@
   };
   function cleanOpt(o) { // 다른 사람(방장)이 보낸 값도 여기서 검사
     const n = (v, a, b, d) => { v = Math.round(+v); return Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d; };
-    return { speed: T.SPEEDS.includes(+o.speed) ? +o.speed : 2, diff: n(o.diff, 0, T.DIFFS.length - 1, 1), gold0: n(o.gold0, 0, 9999, 600), goldStage: n(o.goldStage, 0, 9999, 200), wait: n(o.wait, 1, 120, 10), hpPct: n(o.hpPct, 10, 1000, 100) };
+    return { speed: T.SPEEDS.includes(+o.speed) ? +o.speed : 2, diff: n(o.diff, 0, T.DIFFS.length - 1, 1), mode: +o.mode === 1 ? 1 : 0, gold0: n(o.gold0, 0, 9999, 600), goldStage: n(o.goldStage, 0, 9999, 200), wait: n(o.wait, 1, 120, 10), hpPct: n(o.hpPct, 10, 1000, 100) };
   }
   $('oSetup').insertAdjacentHTML('beforeend', optFields('o'));
   $('lbSetup').innerHTML = optFields('l');
@@ -188,7 +189,7 @@
     if (p) {
       const { units, en } = T.unsnap({ u: typeof p.u === 'string' ? p.u.slice(0, T.NS) : '', e: typeof p.e === 'string' ? p.e.slice(0, 400) : '' });
       units.forEach((u, i) => {
-        if (!u || !(u.j >= 0 && u.j < 8 && u.g >= 0 && u.g < 6)) return;
+        if (!u || !(u.j >= 0 && u.j < 8 && u.g >= 0 && u.g < 7)) return;
         const [x, y] = T.SLOTS[i]; c.drawImage(ART.unit(u.j, u.g), x - 42, y - 45, 84, 84);
       });
       for (const e of en) {
@@ -277,6 +278,11 @@
         case 'wave': HAudio.sys(e.boss ? 'boss' : 'wave'); if (e.boss) toast('보스 등장! ' + T.MONS[g.cur.mon].name); break;
         case 'special': HAudio.sys('boss'); break;
         case 'win': case 'lose': HAudio.sys(e.t); showResult(); break;
+        case 'shiny': slotFx(e.i, '#fff6a8'); HAudio.sys('mission'); break;
+        case 'hiddenOffer': if (modalKind !== 'result') showHiddenOffer(); break;
+        case 'hidden': slotFx(e.i, '#cfc8ff'); HAudio.sys('win'); flash = 0.6; flashCol = '120,60,220'; toast('검정 또잉이 탄생! (목숨 −10)'); break;
+        case 'secret': HAudio.sys('mission'); flash = 0.5; flashCol = '255,220,90'; toast('🎮 비밀 커맨드! 보석 +30'); break;
+        case 'extra': HAudio.sys('boss'); flash = 0.8; flashCol = '200,40,200'; break;
       }
     }
     g.ev.length = 0;
@@ -322,10 +328,16 @@
     for (let i = 0; i < T.NS; i++) {
       const u = g.slots[i]; if (!u || (drag && drag.moved && drag.i === i)) continue;
       const [x, y, w, h] = T.SLOTS[i], gc = T.GRADES[u.g].c;
-      c.fillStyle = ART.rgba(gc, u.g ? 0.32 : 0.18); c.beginPath(); c.roundRect(x - w / 2 + 5, y - h / 2 + 5, w - 10, h - 10, 12); c.fill();
+      c.fillStyle = u.g === 6 ? 'rgba(20,12,36,.85)' : ART.rgba(gc, u.g ? 0.32 : 0.18); c.beginPath(); c.roundRect(x - w / 2 + 5, y - h / 2 + 5, w - 10, h - 10, 12); c.fill();
       if (u.g >= 4) {
         c.save(); c.translate(x, y); c.rotate(t * (u.g === 5 ? 1.6 : 0.9));
-        c.strokeStyle = gc; c.lineWidth = 3; c.setLineDash([10, 8]); c.beginPath(); c.arc(0, 0, 38, 0, 7); c.stroke(); c.restore();
+        c.strokeStyle = u.g === 6 ? '#9b6bff' : gc; c.lineWidth = 3; c.setLineDash([10, 8]); c.beginPath(); c.arc(0, 0, 38, 0, 7); c.stroke(); c.restore();
+      }
+      if (u.shiny) for (let k = 0; k < 3; k++) { // 반짝 또잉이
+        const a = Math.max(0, Math.sin(t * 5 + i + k * 2.1)), sx = x + [-30, 28, -22][k], sy = y + [-30, -10, 26][k], r = 4 + a * 6;
+        c.fillStyle = `rgba(255,246,168,${0.4 + a * 0.6})`; c.beginPath();
+        for (let q = 0; q < 8; q++) { const an = q * Math.PI / 4, rr = q % 2 ? r * 0.3 : r; c.lineTo(sx + Math.cos(an) * rr, sy + Math.sin(an) * rr); }
+        c.fill();
       }
       const b = bounce[i] ? Math.max(0, 1 - (nowMs - bounce[i]) / 140) : 0;
       c.drawImage(ART.unit(u.j, u.g), x - 42, y - 45 - b * 5, 84, 84);
@@ -339,7 +351,7 @@
     if (su) {
       const [x, y, w, h] = T.SLOTS[sel], s = T.ustat(g, su);
       c.strokeStyle = '#ff8fb1'; c.lineWidth = 4; c.beginPath(); c.roundRect(x - w / 2 + 3, y - h / 2 + 3, w - 6, h - 6, 13); c.stroke();
-      if (s.r < 2000) { c.fillStyle = 'rgba(255,143,177,.1)'; c.beginPath(); c.arc(x, y, s.r, 0, 7); c.fill(); c.setLineDash([12, 8]); c.lineWidth = 2.5; c.stroke(); c.setLineDash([]); }
+      if (s.r < 2000 && su.g < 6) { c.fillStyle = 'rgba(255,143,177,.1)'; c.beginPath(); c.arc(x, y, s.r, 0, 7); c.fill(); c.setLineDash([12, 8]); c.lineWidth = 2.5; c.stroke(); c.setLineDash([]); }
     } else if (sel >= 0) sel = -1;
 
     // 몬스터
@@ -397,7 +409,7 @@
       c.fillText((boss.special ? '특수보스 ' + boss.special + '단계 · ' : '') + T.MONS[boss.mon].name + '  ' + fmt(boss.hp + boss.sh), T.W / 2, y + 18);
       c.textAlign = 'start';
     }
-    if (flash > 0) { c.fillStyle = `rgba(255,60,80,${flash * 0.5})`; c.fillRect(0, 0, T.W, T.H); flash -= dt; }
+    if (flash > 0) { c.fillStyle = `rgba(${flashCol},${flash * 0.5})`; c.fillRect(0, 0, T.W, T.H); flash -= dt; if (flash <= 0) flashCol = '255,60,80'; }
   }
 
   // ---------- 패널 ----------
@@ -416,17 +428,19 @@
 
   function renderPanels() {
     if (!g) return;
-    const S = g.phase === 'wave' && g.cur ? g.cur : g.stages[g.stage - 1];
-    setH($('hudStats'), `<span><span class="k">스테이지</span>${g.stage}/${g.N}</span>
+    const S = g.phase === 'wave' && g.cur ? g.cur : T.stageOf(g, g.stage);
+    const isEx = g.exStage && g.stage === g.exStage.s;
+    setH($('hudStats'), `<span><span class="k">스테이지</span>${isEx ? 'EX' : g.stage + '/' + (g.o.mode ? '∞' : g.N)}</span>
       <span><span class="k">${g.phase === 'wait' ? '다음 웨이브' : '남은 몬스터'}</span>${g.phase === 'wait' ? mmss(g.timer) : g.en.filter(e => e.wave).length + g.toSpawn}</span>
       <span style="color:var(--bad)"><span class="k">목숨</span>❤ ${g.lives}</span>
       <span style="color:var(--gold)"><span class="k">골드</span>${fmt(g.gold)}</span>
       <span style="color:var(--gem)"><span class="k">보석</span>💎 ${fmt(g.gems)}</span>
       <span><span class="k">클리어</span>+${g.o.goldStage}</span>
-      <span><span class="k">난이도</span>${T.DIFFS[g.o.diff].n}</span>
+      <span><span class="k">난이도</span>${T.DIFFS[g.o.diff].n}${g.o.mode ? ' · 무한' : ''}</span>
       ${g.o.seat ? `<span><span class="k">자리</span>${g.o.seat}번 ${T.JOBS[T.seatJob(g.o.seat)].n}</span>` : ''}`);
     $('bPicks').classList.toggle('hidden', !g.picks.length); $('nPicks').textContent = g.picks.length;
     $('bAuto').classList.toggle('on', g.auto);
+    $('bHidden').classList.toggle('hidden', !(g.hidOffered && T.canHidden(g)));
     $('bPause').innerHTML = (paused ? '계속하기' : '일시정지') + ' <kbd>P</kbd>';
     $('bSnd').textContent = ['소리 꺼짐', '효과음만', '소리 켜짐'][HAudio.mode];
     $('pausedTag').classList.toggle('hidden', !paused);
@@ -436,11 +450,16 @@
 
     // 선택 유닛
     const u = sel >= 0 && g.slots[sel];
-    if (u) {
+    if (u && u.g === 6) setH($('selPanel'), `<img src="${uimg(0, 6)}" alt="">
+        <div class="info"><div class="name" style="color:${T.GRADES[6].c}">히든 · 검정 또잉이</div>
+        <div class="muted">8직업 레전더리 공격을 각자 쿨타임으로 모두 사용 · 공격력 ×${T.HID_MUL} · 8직업 강화가 전부 적용돼요</div>
+        <div class="muted">이번 스테이지 피해 ${fmt(u.dmg)} · 처치 ${u.kl}</div>
+        <div class="btns"><button data-act="sell">판매 +${40 * Math.pow(2, 6)} <kbd>W</kbd></button></div></div>`);
+    else if (u) {
       const s = T.ustat(g, u), cnt = T.counts(g), same = u.g < 5 && cnt[u.j][u.g] >= 2;
       const sameG = cnt.reduce((a, r) => a + r[u.g], 0) >= 3 && u.g < 5;
       setH($('selPanel'), `<img src="${uimg(u.j, u.g)}" alt="">
-        <div class="info"><div class="name" style="color:${T.GRADES[u.g].c}">${gName(u.j, u.g)}</div>
+        <div class="info"><div class="name" style="color:${T.GRADES[u.g].c}">${gName(u.j, u.g)}${u.shiny ? ' <span style="color:#fff6a8">✨ 반짝</span>' : ''}</div>
         <div class="stats"><span>공격력 <b>${fmt(s.dmg)}</b></span><span>공속 <b>${s.rate.toFixed(2)}</b>/초</span><span>사거리 <b>${s.r >= 2000 ? '맵 전체' : Math.round(s.r)}</b></span></div>
         <div class="muted">${extra(u, s)}</div>
         <div class="muted">이번 스테이지 피해 ${fmt(u.dmg)} · 처치 ${u.kl}</div>
@@ -452,16 +471,17 @@
     // 몬스터 정보
     const mon = T.MONS[S.mon], tr = Object.keys(S.tr);
     const nextBoss = Math.ceil(g.stage / 10) * 10;
-    setH($('monPanel'), `<h3>${g.phase === 'wave' ? '지금 웨이브' : '다음 웨이브'} · ${S.s}스테이지</h3>
-      <div class="mon"><img src="${mimg(S.mon)}" alt=""><div><div class="name">${mon.name}${S.boss ? ' <span style="color:var(--bad)">보스</span>' : ''}</div>
+    setH($('monPanel'), `<h3>${g.phase === 'wave' ? '지금 웨이브' : '다음 웨이브'} · ${S.ex ? 'EX 스테이지' : S.s + '스테이지'}</h3>
+      <div class="mon"><img src="${mimg(S.mon)}" alt=""><div><div class="name">${mon.name}${S.star ? ' <span style="color:var(--gold)">★' + S.star + '</span>' : ''}${S.ex ? ' <span style="color:#ff6bff">진짜 최종 보스</span>' : S.boss ? ' <span style="color:var(--bad)">보스</span>' : ''}</div>
       <div class="muted">체력 ${fmt(S.hp)}${S.sh ? ' · 보호막 ' + fmt(S.sh) : ''} · 속도 ${Math.round(S.spd)} · ${S.count}마리</div></div></div>
       <ul class="traits">${tr.length ? tr.map(k => `<li>${T.TRAITS[k].i} <b>${T.TRAITS[k].n}</b> ${T.TRAITS[k].d}</li>`).join('') : '<li class="muted">특성 없음</li>'}</ul>
-      ${nextBoss <= g.N && !S.boss ? `<div class="muted" style="margin-top:6px">다음 보스: ${nextBoss}스테이지 ${T.MONS[g.stages[nextBoss - 1].mon].name}</div>` : ''}`);
+      ${nextBoss <= g.N && !S.boss ? `<div class="muted" style="margin-top:6px">다음 보스: ${nextBoss}스테이지 ${T.MONS[T.stageOf(g, nextBoss).mon].name}</div>` : ''}`);
 
     // 보유 현황
     const cnt = T.counts(g), filled = g.slots.filter(Boolean).length;
-    setH($('holdPanel'), `<h3>보유 현황 <span class="muted">${filled}/${T.NS}칸</span></h3><table class="hold"><tr><th></th>${T.GRADES.map(G => `<th style="color:${G.c}">${G.n.slice(0, 2)}</th>`).join('')}</tr>
-      ${T.JOBS.map((J, j) => `<tr><td class="jn" style="color:${ART.JOB_COL[j]}">${J.n}</td>${cnt[j].map((n, G) => n ? `<td><a href="#" data-act="find" data-j="${j}" data-g="${G}" style="color:${T.GRADES[G].c}">${n}</a></td>` : '<td class="z">·</td>').join('')}</tr>`).join('')}</table>`);
+    setH($('holdPanel'), `<h3>보유 현황 <span class="muted">${filled}/${T.NS}칸</span></h3><table class="hold"><tr><th></th>${T.GRADES.slice(0, 6).map(G => `<th style="color:${G.c}">${G.n.slice(0, 2)}</th>`).join('')}</tr>
+      ${T.JOBS.map((J, j) => `<tr><td class="jn" style="color:${ART.JOB_COL[j]}">${J.n}</td>${cnt[j].slice(0, 6).map((n, G) => n ? `<td><a href="#" data-act="find" data-j="${j}" data-g="${G}" style="color:${T.GRADES[G].c}">${n}</a></td>` : '<td class="z">·</td>').join('')}</tr>`).join('')}</table>
+      ${cnt.some(r => r[6]) ? `<div style="margin-top:6px;color:${T.GRADES[6].c}">검정 또잉이 <a href="#" data-act="find" data-j="0" data-g="6" style="color:inherit">${cnt.reduce((a, r) => a + r[6], 0)}</a></div>` : ''}`);
 
     // 직업 강화
     setH($('upPanel'), `<h3>직업 강화 <span class="muted">💎 ${fmt(g.gems)}</span></h3><div class="up"><span></span><span class="muted">공격력</span><span class="muted">고유 1</span><span class="muted">고유 2</span>
@@ -474,16 +494,16 @@
     const allM = T.MISSIONS.filter(m => m.k !== 'seat' || g.o.seat), sj = g.o.seat ? T.seatJob(g.o.seat) : 0;
     const ready = allM.filter(m => g.mready[m.id]), nReady = k => ready.filter(m => m.k === k).length;
     const ms = allM.filter(m => misTab === 'done' ? g.mdone[m.id] : m.k === misTab).sort((x, y) => !!g.mready[y.id] - !!g.mready[x.id]);
-    const tabs = [['combo', '조합'], ['cum', '누적']].concat(g.o.seat ? [['seat', '자리']] : [], [['done', '완료']]);
+    const tabs = [['combo', '조합'], ['cum', '누적']].concat(g.o.seat ? [['seat', '자리']] : [], [['secret', '???'], ['done', '완료']]);
     $('bClaim').classList.toggle('hidden', !ready.length); $('nClaim').textContent = ready.length;
     setH($('misPanel'), `<h3>미션 <span class="muted">${Object.keys(g.mdone).length}/${allM.length}</span>${ready.length ? ` <button class="claim" data-act="claimAll">모두 받기 ${ready.length}</button>` : ''}</h3>
       <div class="tabs">${tabs.map(([k, n]) => `<button data-act="tab" data-tab="${k}" class="${misTab === k ? 'cur' : ''}">${n}${nReady(k) ? ` <b class="dot">${nReady(k)}</b>` : ''}</button>`).join('')}</div>
       <ul class="mis">${ms.map(m => {
         const done = g.mdone[m.id], rd = g.mready[m.id], v = m.k === 'cum' ? Math.min(g.st[m.key], m.goal) : m.k === 'seat' ? Math.min(cnt[sj][m.G], m.need) : 0;
         const d = m.k === 'seat' ? `${T.GRADES[m.G].n} ${T.JOBS[sj].n} ${m.need}마리${m.prev && !g.mdone[m.prev] && !g.mready[m.prev] ? ' (앞 단계 먼저)' : ''}` : m.d;
-        const goal = m.k === 'seat' ? m.need : m.goal;
-        return `<li class="${rd ? 'ready' : done && misTab !== 'done' ? 'done' : ''}"><div class="mrow"><div><div class="mn">${done ? '✔ ' : ''}${m.n}</div><div class="muted">${d}</div><div class="rw">${T.rewardText(m.rw)}</div></div>
-          ${rd ? `<button class="claim" data-act="claim" data-id="${m.id}">받기</button>` : ''}</div>${m.k !== 'combo' && !done && !rd ? `<div class="bar"><i style="width:${v / goal * 100}%"></i></div>` : ''}</li>`;
+        const goal = m.k === 'seat' ? m.need : m.goal, hide = m.k === 'secret' && !done && !rd; // 숨은 미션은 달성 전까지 ???
+        return `<li class="${rd ? 'ready' : done && misTab !== 'done' ? 'done' : ''}"><div class="mrow"><div><div class="mn">${done ? '✔ ' : ''}${hide ? '???' : m.n}</div><div class="muted">${hide ? '숨겨진 조건' : d}</div><div class="rw">${hide ? '보상 ???' : T.rewardText(m.rw)}</div></div>
+          ${rd ? `<button class="claim" data-act="claim" data-id="${m.id}">받기</button>` : ''}</div>${(m.k === 'cum' || m.k === 'seat') && !done && !rd ? `<div class="bar"><i style="width:${v / goal * 100}%"></i></div>` : ''}</li>`;
       }).join('') || '<li class="muted">아직 없어요</li>'}</ul>`);
   }
 
@@ -509,6 +529,29 @@
       <div class="picks">${T.JOBS.map((J, j) => `<button data-act="pick" data-j="${j}"><img src="${uimg(j, G)}" alt=""><span>${J.n}</span></button>`).join('')}</div>
       <div class="row" style="margin-top:12px"><button data-act="close">나중에 고르기</button></div>`);
   }
+  function showHiddenOffer() {
+    if (!T.canHidden(g)) return;
+    openModal('hidden', `<div class="result"><h2>히든 직업을 여시겠습니까?</h2>
+      <img src="${uimg(0, 6)}" alt="검정 또잉이" style="width:130px;height:130px">
+      <p>레전더리 8직업 1마리씩을 모두 바쳐 <b>검정 또잉이</b>로 바꿔요.<br>검정 또잉이는 8직업 레전더리 공격을 모두 쓰고, 공격력도 ${T.HID_MUL}배예요.</p>
+      <p style="color:var(--bad);font-weight:700">대가: 목숨 10 (지금 ❤ ${g.lives} → ${g.lives - 10})</p>
+      <div class="row center"><button class="big pink" data-act="hiddenYes">예 (목숨 −10)</button><button class="big" data-act="close">아니요</button></div>
+      <p class="muted">아니요를 눌러도 나중에 위쪽 [히든 열기] 버튼으로 열 수 있어요</p></div>`);
+  }
+  // 무한 모드 최고 기록 (난이도별)
+  const bests = () => { try { return JSON.parse(localStorage.getItem('mttd-best')) || {}; } catch (e) { return {}; } };
+  function saveBest(diff, stage) {
+    const b = bests(), isNew = stage > (b[diff] || 0);
+    if (isNew) { b[diff] = stage; localStorage.setItem('mttd-best', JSON.stringify(b)); }
+    renderBest();
+    return { best: b[diff], isNew };
+  }
+  function renderBest() {
+    const b = bests(), ks = Object.keys(b).filter(k => T.DIFFS[k]);
+    $('bestLine').textContent = ks.length ? '무한 모드 최고 기록 · ' + ks.map(k => `${T.DIFFS[k].n} ${b[k]}스테이지`).join(' · ') : '';
+  }
+  renderBest();
+
   function showDps() {
     const tot = g.dps.reduce((a, d) => a + d.dmg, 0) || 1;
     openModal('dps', `<h2>딜량 <span class="muted">직전 스테이지</span></h2>
@@ -519,8 +562,10 @@
   }
   function showHelp() { openModal('help', `<h2>게임 방법</h2><ol class="help-body">${HELP}</ol><div class="row" style="margin-top:12px"><button data-act="close">닫기</button></div>`); }
   function showResult() {
-    const win = g.over === 'win';
-    openModal('result', `<div class="result"><h2>${win ? g.N + '스테이지 돌파!' : '탈락했어요'}</h2>
+    const win = g.over === 'win', best = g.o.mode && !g.o.test ? saveBest(g.o.diff, g.stage) : null;
+    openModal('result', `<div class="result"><h2>${g.o.mode ? '무한 모드 ' + g.stage + '스테이지' : g.trueEnd ? '진짜 엔딩!' : win ? g.N + '스테이지 돌파!' : '탈락했어요'}</h2>
+      ${g.trueEnd ? '<p style="color:#ff9bff">목숨을 하나도 잃지 않고 진짜 최종 보스까지 쓰러뜨렸어요!</p>' : ''}
+      ${best ? `<p style="color:var(--gold)">${T.DIFFS[g.o.diff].n} 무한 최고 기록 ${best.best}스테이지${best.isNew ? ' · 신기록!' : ''}</p>` : ''}
       <p>${win ? '' : g.stage + '스테이지에서 · '}남은 목숨 ${g.lives} · 처치 ${fmt(g.st.kills)} · 게임 시간 ${mmss(g.time)}</p>
       ${room ? `<p class="muted">다른 사람이 모두 끝나면 최종 순위를 알려드려요</p><div class="row center"><button class="big pink" data-act="spectate">관전하기</button><button class="big" data-act="tolobby">대기실로</button></div>`
         : `<div class="row center"><button class="big pink" data-act="again">다시 하기</button><button class="big" data-act="exit">처음으로</button></div>`}</div>`);
@@ -576,6 +621,8 @@
       case 'picks': showPicks(); break;
       case 'claim': T.claim(g, d.id); break;
       case 'claimAll': T.claimAll(g); break;
+      case 'hidden': showHiddenOffer(); break;
+      case 'hiddenYes': if (T.unlockHidden(g)) closeModal(); break;
       case 'find': sel = g.slots.findIndex(u => u && u.j === +d.j && u.g === +d.g); break;
       case 'dps': showDps(); break;
       case 'help': showHelp(); break;

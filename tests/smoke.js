@@ -7,14 +7,14 @@ vm.createContext(ctx);
 for (const f of ['map.js', 'core.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), ctx);
 const TD = ctx.window.TD;
 
-assert.strictEqual(TD.MONS.length, 61);
+assert.strictEqual(TD.MONS.length, 62); // 60 + 진짜 최종 보스
 assert(TD.NS > 80, '칸 수 ' + TD.NS);
 assert(Math.abs(TD.L - 5800) < 600, '길 길이 ' + TD.L);
 
-function play(diff, seed) {
-  const g = TD.create({ diff, seed, speed: 8 });
+function play(diff, seed, extra) {
+  const g = TD.create(Object.assign({ diff, seed, speed: 8 }, extra));
   let steps = 0;
-  while (!g.over && steps < 30 * 60 * 120) {
+  while (!g.over && steps < 30 * 60 * 400) {
     while (g.gold >= 100 && TD.draw(g, true));
     TD.mergeAll(g);
     for (let i = 0; i < TD.NS; i++) if (g.slots[i] && g.slots[i].g < 5 && g.slots.filter(u => u && u.g === g.slots[i].g).length >= 3) TD.mergeRandom(g, i);
@@ -56,8 +56,62 @@ for (const [diff, seed] of [[0, 1], [1, 2], [3, 3]]) {
   for (let n = 0; n < 60; n++) TD.step(g, TD.STEP);
   const s = TD.snap(g), back = TD.unsnap(JSON.parse(JSON.stringify(s)));
   assert.strictEqual(s.u.length, TD.NS);
-  assert.strictEqual(back.units.filter(Boolean).map(u => u.j * 6 + u.g).sort((a, b) => a - b).join(), '0,47');
+  assert.strictEqual(back.units.filter(Boolean).map(u => u.j * 7 + u.g).sort((a, b) => a - b).join(), '0,54');
   assert.strictEqual(back.en.length, g.en.length);
   assert(back.en.every((e, i) => Math.abs(e.d - g.en[i].d) <= 2 && e.mon === g.en[i].mon));
+}
+// 무한 모드: 60 이후에도 스테이지가 계속 생기고 점점 세짐, 승리 없음
+{
+  const g = TD.create({ mode: 1, seed: 3 });
+  let prev = 0;
+  for (let s = 61; s <= 300; s += 10) {
+    const S = TD.stageOf(g, s + 1), base = S.hp / (S.tr.giant ? 1.8 : S.tr.fast ? 0.7 : S.tr.swarm ? 0.55 : 1); // 몸 특성 배율 빼고 비교
+    assert(base > prev && Number.isFinite(base), '무한 체력 ' + s);
+    assert(TD.MONS[S.mon] && !TD.MONS[S.mon].boss, '무한 몬스터 ' + s);
+    assert(TD.MONS[TD.stageOf(g, s + 9).mon].boss, '무한 보스 ' + (s + 9));
+    prev = base;
+  }
+  const b = play(0, 7, { mode: 1 });
+  assert(b.over === 'lose' && b.stage > 60, '무한 모드는 탈락으로만 끝남, 도달 ' + b.stage);
+  console.log('무한(쉬움): ' + b.stage + '스테이지에서 탈락');
+}
+// 히든 직업: 8직업 레전더리 1마리씩 → 제안 → 열면 목숨 -10, 레전더리 소모, 검정 또잉이가 피해를 줌
+{
+  const g = TD.create({ seed: 11 });
+  for (let j = 0; j < 8; j++) TD.test.place(g, j, 5);
+  TD.step(g, TD.STEP);
+  assert(g.ev.some(e => e.t === 'hiddenOffer'), '히든 제안');
+  assert(TD.unlockHidden(g) && g.lives === 40, '히든 열기');
+  assert(g.slots.filter(Boolean).length === 1 && g.slots.find(Boolean).g === 6, '레전더리 소모 → 히든 1');
+  g.timer = 0; for (let n = 0; n < 30 * 15; n++) TD.step(g, TD.STEP);
+  assert(g.slots.find(Boolean).dmg > 0 || g.st.kills > 0, '히든이 공격함');
+  const h = TD.create({ seed: 12 }); h.lives = 10;
+  for (let j = 0; j < 8; j++) TD.test.place(h, j, 5);
+  assert(!TD.canHidden(h) && !TD.unlockHidden(h), '목숨 10 이하면 불가');
+}
+// 반짝 또잉이: 재료로 쓰면 한 등급 더
+{
+  const g = TD.create({ seed: 13 });
+  TD.test.place(g, 2, 1); TD.test.place(g, 2, 1);
+  const i = g.slots.findIndex(Boolean); g.slots[i].shiny = true;
+  assert(TD.mergeSame(g, i) && g.slots[i].g === 3, '반짝 합성 → 커먼+2 = 에픽');
+}
+// 진짜 최종 보스: 목숨 50 그대로 마지막 스테이지 클리어 → EX 스테이지 → 잡으면 trueEnd
+{
+  const g = TD.create({ seed: 14 });
+  g.stage = g.N; g.phase = 'wave'; g.cur = TD.stageOf(g, g.N); g.toSpawn = 0;
+  TD.step(g, TD.STEP);
+  assert(!g.over && g.stage === g.N + 1 && g.cur.s === g.N, 'EX 스테이지로');
+  TD.test.startNow(g); for (let n = 0; n < 30 * 15 && !g.en.length; n++) TD.step(g, TD.STEP);
+  assert(g.en[0] && g.en[0].ex, 'EX 보스 등장');
+  TD.test.killAll(g); TD.step(g, TD.STEP);
+  assert(g.over === 'win' && g.trueEnd, '진짜 엔딩');
+  const n = TD.create({ seed: 15 }); n.lives = 49; n.stage = n.N; n.phase = 'wave'; n.cur = TD.stageOf(n, n.N); n.toSpawn = 0;
+  TD.step(n, TD.STEP); assert(n.over === 'win' && !n.trueEnd, '목숨 잃었으면 그냥 승리');
+}
+// 비밀 커맨드 보상: 판당 1번
+{
+  const g = TD.create({ seed: 16 });
+  assert(TD.secret(g) && g.gems === 30 && !TD.secret(g), '비밀 커맨드');
 }
 console.log('OK');

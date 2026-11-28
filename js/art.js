@@ -243,9 +243,41 @@
     if (G === 5) { c.fillStyle = 'rgba(255,140,40,.9)'; for (const [x, y, r] of [[30, 20, 2.2], [92, 8, 1.8], [112, 40, 2], [8, 50, 1.6], [104, 110, 2]]) { circ(c, x, y, r); c.fill(); } }
   }
 
+  // 히든: 검정 또잉이 (8직업 색 구슬이 둘러싼 어둠 오라 + 대낫)
+  function drawHidden(c) {
+    const ink = '#120c1c', rim = '#8f6bff';
+    c.lineJoin = c.lineCap = 'round';
+    const g0 = c.createRadialGradient(60, 64, 8, 60, 64, 60); g0.addColorStop(0, 'rgba(150,90,255,.6)'); g0.addColorStop(1, 'rgba(20,0,40,0)');
+    c.fillStyle = g0; c.fillRect(0, 0, 120, 120);
+    flameRing(c, 60, 66, 34, 57, 'rgba(60,20,110,.75)', 9, 0.3); flameRing(c, 60, 66, 30, 46, 'rgba(150,80,255,.55)', 9, 0.65);
+    JOB_COL.forEach((col, k) => { const a = k / 8 * Math.PI * 2 - Math.PI / 2; c.save(); c.shadowColor = col; c.shadowBlur = 8; circ(c, 60 + Math.cos(a) * 52, 64 + Math.sin(a) * 47, 4.6); F(c, col, '#fff', 1); c.restore(); });
+    c.beginPath(); c.moveTo(40, 68); c.quadraticCurveTo(20, 98, 26, 114); c.lineTo(94, 114); c.quadraticCurveTo(100, 98, 80, 68); c.closePath();
+    F(c, lin(c, 0, 68, 0, 114, '#2c2244', '#0b0712'), rim, 1.5);
+    c.strokeStyle = '#c9a8ff'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(26, 112); c.lineTo(94, 112); c.stroke();
+    for (const [x, r] of [[42, -0.28], [78, 0.28]]) { ell(c, x, 28, 10, 18, r); F(c, '#2b2734', rim, 2); ell(c, x, 30, 4.5, 11, r); c.fillStyle = '#4a3a6e'; c.fill(); }
+    c.beginPath(); c.roundRect(35, 76, 50, 31, 14); F(c, lin(c, 0, 76, 0, 107, '#3a3546', '#17141e'), rim, 2);
+    c.fillStyle = '#d9d0ff'; c.fillRect(43, 89.5, 13, 4.5); c.fillRect(47.25, 85.25, 4.5, 13);
+    c.save(); c.shadowColor = '#b07bff'; c.shadowBlur = 6; c.fillStyle = '#c08bff'; for (const [x, y] of [[68, 87], [75, 91], [68, 96]]) { circ(c, x, y, 2.8); c.fill(); } c.restore();
+    for (const k of [-1, 1]) { ell(c, 60 + k * 25, 79, 11, 7.5, k * 0.35); F(c, lin(c, 50, 72, 70, 86, '#5a5070', '#1a1524'), '#000', 1.8); ell(c, 60 + k * 25, 80, 7, 4, k * 0.35); c.strokeStyle = rim; c.lineWidth = 2; c.stroke(); }
+    c.beginPath(); c.roundRect(39, 69, 42, 9, 4.5); F(c, lin(c, 0, 69, 0, 78, '#7a5cff', '#3a2490'));
+    ell(c, 60, 48, 31, 25); F(c, bodyGrad(c, 60, 48, 31, 262, 12, 16), rim, 2);
+    for (const x of [42, 78]) { const g = c.createRadialGradient(x, 56, 1, x, 56, 9); g.addColorStop(0, 'rgba(190,120,255,.6)'); g.addColorStop(1, 'rgba(190,120,255,0)'); c.fillStyle = g; circ(c, x, 56, 9); c.fill(); }
+    c.save(); c.shadowColor = '#c9a8ff'; c.shadowBlur = 10; c.fillStyle = '#f4efff';
+    ell(c, 50, 49, 3.8, 4.9); c.fill(); ell(c, 70, 49, 3.8, 4.9); c.fill(); c.restore();
+    ell(c, 60, 57.5, 3.4, 2.2); c.fillStyle = '#cfc8ff'; c.fill();
+    for (const k of [-1, 1]) { c.beginPath(); c.moveTo(60 + k * 22, 30); c.quadraticCurveTo(60 + k * 38, 26, 60 + k * 36, 6); c.quadraticCurveTo(60 + k * 30, 22, 60 + k * 16, 28); F(c, lin(c, 60, 30, 60 + k * 36, 6, '#6a5a8a', '#140e20'), '#000', 1.5); }
+    c.strokeStyle = '#6a6478'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(60, 26); c.lineTo(60, 15); c.stroke();
+    c.save(); c.shadowColor = '#b07bff'; c.shadowBlur = 12; circ(c, 60, 11, 6.5); F(c, lin(c, 54, 5, 66, 17, '#e0c8ff', '#7a3cff')); c.restore();
+    c.save(); c.shadowColor = '#a46bff'; c.shadowBlur = 12; // 대낫
+    c.beginPath(); c.moveTo(90, 116); c.lineTo(100, 30); c.lineWidth = 6; c.strokeStyle = '#000'; c.stroke(); c.lineWidth = 3.5; c.strokeStyle = '#4a3a6e'; c.stroke();
+    c.beginPath(); c.moveTo(100, 30); c.quadraticCurveTo(78, 12, 58, 22); c.quadraticCurveTo(80, 20, 98, 40); c.closePath(); F(c, lin(c, 58, 20, 100, 36, '#efe6ff', '#6a3cff'), '#1a0f2e', 1.5);
+    c.restore();
+    for (const [x, y, r] of [[14, 28, 6], [108, 70, 5], [18, 66, 4], [104, 16, 4.5], [10, 104, 4]]) sparkle(c, x, y, r, '#d9c8ff');
+  }
+
   function unit(j, G) {
     const k = 'u' + j + '_' + G;
-    if (!cache[k]) { const cv = mk(120, 120); drawTtoing(cv.getContext('2d'), j, G); cache[k] = cv; }
+    if (!cache[k]) { const cv = mk(120, 120); (G === 6 ? drawHidden : drawTtoing)(cv.getContext('2d'), j, G); cache[k] = cv; }
     return cache[k];
   }
 

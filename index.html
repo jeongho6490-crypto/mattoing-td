@@ -34,6 +34,7 @@
       <div class="opt"><div class="opt-name">방 코드로 입장</div>
         <div class="join"><input id="oCode" maxlength="4" placeholder="ABCD" autocomplete="off"><button data-act="join">입장</button></div></div>
       <div id="netMsg" class="muted net-msg"></div>
+      <div id="bestLine" class="best-line"></div>
     </div>
     <div class="card"><h2>게임 방법</h2><ol class="help-body" id="helpStart"></ol></div>
   </div>
@@ -64,6 +65,7 @@
     <div id="hudStats" class="hud-stats"></div>
     <div class="hud-btns">
       <label class="mini">속도 <select id="gSpeed"></select></label>
+      <button data-act="hidden" id="bHidden" class="hidden hid">히든 열기</button>
       <button data-act="claimAll" id="bClaim" class="hidden claim">미션 보상 받기 <b id="nClaim">0</b></button>
       <button data-act="picks" id="bPicks" class="hidden">선택시민 <b id="nPicks">0</b></button>
       <button data-act="dps">딜량</button>
