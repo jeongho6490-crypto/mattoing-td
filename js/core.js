@@ -958,18 +958,27 @@
   }
 
   // 🎣 연못 낚시: 연못 있는 맵에서 스테이지마다 1번. q = 화면 미니게임 결과 (0 놓침, 1 성공, 2 완벽)
+  // [그림, 이름, 보상, 성공 가중치, 완벽 가중치, 밤에만] — miss 빼고 모두 도감에 들어감 (순서 = 도감 순서)
   const FISH = {
-    miss: ['💨', '놓쳤어요…'], boot: ['👢', '낡은 장화… 꽝!'], g: ['🐟', '붕어! +100골드', { gold: 100 }],
-    gem: ['🐚', '반짝이는 조개! 보석 +5', { gems: 5 }], big: ['🐠', '열대어! +300골드', { gold: 300 }],
-    gold: ['🌟', '황금 물고기!! +1000골드 · 보석 +20', { gold: 1000, gems: 20 }],
+    miss: ['💨', '놓쳤어요…', {}, 0, 0],
+    boot: ['👢', '낡은 장화', {}, 10, 0], can: ['🥫', '빈 깡통', {}, 6, 0],
+    shrimp: ['🦐', '새우', { gold: 60 }, 16, 8], carp: ['🐟', '붕어', { gold: 100 }, 20, 14], crab: ['🦀', '꽃게', { gold: 140 }, 12, 12],
+    shell: ['🐚', '반짝 조개', { gems: 5 }, 12, 12], puffer: ['🐡', '복어', { gold: 200 }, 9, 12], trop: ['🐠', '열대어', { gold: 300 }, 7, 12],
+    squid: ['🦑', '달빛 오징어', { gems: 10 }, 6, 8, 1], octo: ['🐙', '문어', { gold: 400 }, 4, 9], turtle: ['🐢', '꼬마 거북', { gems: 15 }, 2, 6],
+    gold: ['🌟', '황금 물고기', { gold: 1000, gems: 20 }, 1, 5], whale: ['🐳', '아기 고래', { gold: 2000, gems: 30 }, 0.3, 2],
   };
   const hasPond = () => M.DECO.some(d => d[2] === 'P');
   function fish(g, q) {
     if (g.over || !hasPond() || g.fishS === g.stage) return null;
     g.fishS = g.stage;
     let k = 'miss';
-    if (q) { const r = g.rng() * (q === 2 ? 0.9 : 1); k = r < (q === 2 ? 0.05 : 0.01) ? 'gold' : r < 0.45 ? 'g' : r < 0.75 ? 'gem' : r < 0.9 ? 'big' : 'boot'; }
-    const rw = FISH[k][2] || {};
+    if (q) {
+      const ks = Object.keys(FISH).filter(f => !FISH[f][5] || g.night), w = f => FISH[f][q === 2 ? 4 : 3];
+      let r = g.rng() * ks.reduce((a, f) => a + w(f), 0);
+      for (const f of ks) if ((r -= w(f)) < 0) { k = f; break; }
+      if (k === 'miss') k = 'carp'; // 부동소수 끝자리 안전장치
+    }
+    const rw = FISH[k][2];
     g.gold += rw.gold || 0; g.gems += rw.gems || 0;
     ev(g, 'fish', { k });
     return k;

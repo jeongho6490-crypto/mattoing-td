@@ -320,6 +320,9 @@ for (const [diff, seed] of [[0, 1], [1, 2], [3, 3]]) {
   TD.useMap(0); assert(TD.fish(g, 2) === null, '연못 없는 맵');
   TD.useMap(2); const f = TD.fish(g, 2); assert(f && f !== 'miss' && f !== 'boot' && TD.fish(g, 1) === null, '낚시 스테이지당 1번');
   g.stage++; assert(TD.fish(g, 0) === 'miss', '놓침'); TD.useMap(0);
-  assert(Object.values(TD.FISH).every(x => !x[2] || !x[2].gold || x[2].gold % 20 === 0), '골드 20의 배수');
+  assert(Object.values(TD.FISH).every(x => !x[2].gold || x[2].gold % 20 === 0), '골드 20의 배수');
+  TD.useMap(2); const got = {}; for (let n = 0; n < 3000; n++) { g.stage++; got[TD.fish(g, 1 + n % 2)] = 1; }
+  assert(!got.squid && got.whale && got.boot && got.gold, '낮엔 오징어 없음, 나머진 다 나옴 ' + Object.keys(got));
+  g.night = true; for (let n = 0; n < 300; n++) { g.stage++; got[TD.fish(g, 2)] = 1; } assert(got.squid, "밤 오징어"); TD.useMap(0);
 }
 console.log('OK');
