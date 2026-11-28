@@ -292,7 +292,7 @@
         case 'goldenSpawn': HAudio.sys('golden'); break;
         case 'golden': HAudio.sys('golden'); earn('golden'); if (fx.length < 600) fx.push({ k: 'pop', x: e.x, y: e.y, r: 70, c: '#ffd34d', life: 0.6, t: 0 }); break;
         case 'hiddenOffer': if (modalKind !== 'result') showHiddenOffer(); break;
-        case 'hidden': earn('hidden'); slotFx(e.i, '#cfc8ff'); HAudio.sys('win'); flash = 0.6; flashCol = '120,60,220'; toast('검정 또잉이 탄생! (목숨 −10)'); break;
+        case 'hidden': earn('hidden'); slotFx(e.i, '#cfc8ff'); HAudio.sys('win'); flash = 0.6; flashCol = '120,60,220'; toast(`검정 또잉이 탄생! (목숨 −${T.hidCost(g)})`); break;
         case 'secret': HAudio.sys('mission'); flash = 0.5; flashCol = '255,220,90'; earn('secret'); toast(e.k === 1 ? '🎮 또잉! 보석 +30' : '🎮 마또! 골드 +500'); break;
         case 'extra': HAudio.sys('boss'); flash = 0.8; flashCol = '200,40,200'; break;
       }
@@ -548,8 +548,8 @@
     openModal('hidden', `<div class="result"><h2>히든 직업을 여시겠습니까?</h2>
       <img src="${uimg(0, 6)}" alt="검정 또잉이" style="width:130px;height:130px">
       <p>레전더리 8직업 1마리씩을 모두 바쳐 <b>검정 또잉이</b>로 바꿔요.<br>검정 또잉이는 8직업 레전더리 공격을 모두 쓰고, 공격력도 ${T.HID_MUL}배예요.</p>
-      <p style="color:var(--bad);font-weight:700">대가: 목숨 10 (지금 ❤ ${g.lives} → ${g.lives - 10})</p>
-      <div class="row center"><button class="big pink" data-act="hiddenYes">예 (목숨 −10)</button><button class="big" data-act="close">아니요</button></div>
+      <p style="color:var(--bad);font-weight:700">대가: 목숨 ${T.hidCost(g)} (지금 ❤ ${g.lives} → ${g.lives - T.hidCost(g)})</p>
+      <div class="row center"><button class="big pink" data-act="hiddenYes">예 (목숨 −${T.hidCost(g)})</button><button class="big" data-act="close">아니요</button></div>
       <p class="muted">아니요를 눌러도 나중에 위쪽 [히든 열기] 버튼으로 열 수 있어요</p></div>`);
   }
   // 칭호: 한 번 따면 이 브라우저에 계속 남고, 단체전 이름 옆에 표시 (보낼 땐 키만, 그림은 각자 목록에서)

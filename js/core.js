@@ -296,14 +296,15 @@
   }
   function swap(g, a, b) { [g.slots[a], g.slots[b]] = [g.slots[b], g.slots[a]]; }
 
-  // 히든 직업: 레전더리 8직업 1마리씩 소모 + 목숨 10 → 검정 또잉이 (목숨 10 이하면 불가)
-  const canHidden = g => !g.over && g.lives > 10 && JOBS.every((_, j) => g.slots.some(u => u && u.j === j && u.g === 5));
+  // 히든 직업: 레전더리 8직업 1마리씩 소모 + 목숨 10(무한 모드 7) → 검정 또잉이 (목숨이 대가 이하면 불가)
+  const hidCost = g => g.o.mode ? 7 : 10;
+  const canHidden = g => !g.over && g.lives > hidCost(g) && JOBS.every((_, j) => g.slots.some(u => u && u.j === j && u.g === 5));
   function unlockHidden(g) {
-    if (!canHidden(g)) { toast(g, g.lives <= 10 ? '목숨이 10보다 많아야 열 수 있어요' : '8직업 레전더리가 1마리씩 필요해요'); return false; }
+    if (!canHidden(g)) { toast(g, g.lives <= hidCost(g) ? `목숨이 ${hidCost(g)}보다 많아야 열 수 있어요` : '8직업 레전더리가 1마리씩 필요해요'); return false; }
     let at = -1;
     for (let j = 0; j < JOBS.length; j++) { const i = g.slots.findIndex(u => u && u.j === j && u.g === 5); if (at < 0) at = i; g.slots[i] = null; }
     place(g, 0, 6, at);
-    g.lives -= 10; g.st.hidden++; ev(g, 'hidden', { i: at });
+    g.lives -= hidCost(g); g.st.hidden++; ev(g, 'hidden', { i: at });
     return true;
   }
   // 비밀 커맨드: k=1 '또잉' → 보석 30, k=2 '마또' → 골드 500. 각각 판당 1번 (입력 감지는 UI)
@@ -668,6 +669,6 @@
     W: M.W, H: M.H, L, PTS, SLOTS, NS, ORDER, posAt, STEP: 1 / 30,
     JOBS, GRADES, DIFFS, SPEEDS, TRAITS, MONS, SPECIAL, SP_CD, UPG, MISSIONS,
     create, step, draw, draw10, mergeSame, mergeRandom, mergeAll, sell, swap, upgrade, upCost, pick, summonSpecial,
-    ustat, counts, rewardText, seatJob, claim, claimAll, stageOf, canHidden, unlockHidden, secret, HID_MUL, snap, unsnap, test,
+    ustat, counts, rewardText, seatJob, claim, claimAll, stageOf, canHidden, hidCost, unlockHidden, secret, HID_MUL, snap, unsnap, test,
   };
 })(window);

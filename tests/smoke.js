@@ -88,6 +88,9 @@ for (const [diff, seed] of [[0, 1], [1, 2], [3, 3]]) {
   const h = TD.create({ seed: 12 }); h.lives = 10;
   for (let j = 0; j < 8; j++) TD.test.place(h, j, 5);
   assert(!TD.canHidden(h) && !TD.unlockHidden(h), '목숨 10 이하면 불가');
+  const f = TD.create({ seed: 13, mode: 1 }); f.lives = 10;
+  for (let j = 0; j < 8; j++) TD.test.place(f, j, 5);
+  assert(TD.unlockHidden(f) && f.lives === 3, '무한 모드는 목숨 7');
 }
 // 반짝 또잉이: 재료로 쓰면 한 등급 더
 {
