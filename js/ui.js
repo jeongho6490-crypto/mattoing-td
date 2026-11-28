@@ -20,7 +20,7 @@
   T.SLOTS.forEach(([x, y], i) => { SLOT_AT[Math.floor(x / M.CW) + ',' + Math.floor(y / M.CH)] = i; });
 
   let star = null, starT = 0; // 밤 별똥별 (화면 시간)
-  let mouse = null; const TORCH_R = 150; // 밤 마우스 불빛
+  let mouse = null, moonRed = 0; const TORCH_R = 150; // 밤 마우스 불빛, 붉은 달 정도(0~1)
   const FORCE_SLEEPY = /[?&]sleepy=1/.test(location.search); // 확인용 (이때는 모닝콜 횟수 안 셈)
   // 새벽 2~5시 밤 맵: 4초마다 9칸에 1칸꼴로 또잉이가 졸아요. 깨운 칸은 그 4초 동안 깨어 있음
   const woke = {}, wokeFx = {};
@@ -340,7 +340,7 @@
         case 'shadow': HAudio.sys('win'); flash = 0.8; flashCol = '90,40,160'; earn('shadow'); break;
         case 'mission': HAudio.sys('draw'); break;
         case 'claim': HAudio.sys('mission'); toast('보상 받음: ' + T.rewardText(e.m.rw)); if (Object.keys(g.mdone).length >= 50) earn('mis50'); break;
-        case 'wave': HAudio.sys(e.boss ? 'boss' : 'wave'); if (e.boss) toast('보스 등장! ' + T.MONS[g.cur.mon].name); break;
+        case 'wave': HAudio.sys(e.boss ? 'boss' : 'wave'); if (e.boss) toast(g.night ? '🌕 보름달이 붉게 떴어요! ' + T.MONS[g.cur.mon].name + ' (체력 +25%, 잡으면 선택시민 2번)' : '보스 등장! ' + T.MONS[g.cur.mon].name); break;
         case 'special': HAudio.sys('boss'); break;
         case 'win': case 'lose': HAudio.sys(e.t); endTitles(); showResult(); break;
         case 'shiny': slotFx(e.i, '#fff6a8'); HAudio.sys('mission'); earn('shiny'); if (g.st.golden) earn('lucky'); if (g.st.shiny >= 2) earn('twinShiny'); break;
@@ -396,9 +396,14 @@
       c.globalAlpha = 1;
       const d = new Date(), f = Math.max(0, Math.min(1, ((d.getHours() + d.getMinutes() / 60 - 22 + 24) % 24) / 8));
       const mx = T.W - 110 - f * (T.W - 300), my = 52 - Math.sin(f * Math.PI) * 16;
-      glow(mx, my, 80, 'rgba(255,248,210,.35)');
-      c.fillStyle = '#fff7d6'; c.beginPath(); c.arc(mx, my, 30, 0, 7); c.fill();
-      c.fillStyle = 'rgba(200,190,150,.45)'; for (const [ox, oy, r] of [[-9, -6, 6], [8, 7, 4.5], [10, -10, 3]]) { c.beginPath(); c.arc(mx + ox, my + oy, r, 0, 7); c.fill(); }
+      // 🌕 보름달 보스가 나와 있으면 달이 붉고 크게 (천천히 변함)
+      const blood = g.en.some(e => e.boss && e.wave);
+      moonRed += ((blood ? 1 : 0) - moonRed) * Math.min(1, dt * 2);
+      const R = 30 + moonRed * (8 + Math.sin(t * 3) * 2), mix = (a, b) => Math.round(a + (b - a) * moonRed);
+      glow(mx, my, 80 + moonRed * 50, moonRed > 0.05 ? `rgba(255,${mix(248, 60)},${mix(210, 50)},${0.35 + moonRed * 0.25})` : 'rgba(255,248,210,.35)');
+      c.fillStyle = `rgb(${mix(255, 235)},${mix(247, 70)},${mix(214, 55)})`; c.beginPath(); c.arc(mx, my, R, 0, 7); c.fill();
+      c.fillStyle = `rgba(${mix(200, 140)},${mix(190, 30)},${mix(150, 30)},.45)`; for (const [ox, oy, r] of [[-9, -6, 6], [8, 7, 4.5], [10, -10, 3]]) { c.beginPath(); c.arc(mx + ox * R / 30, my + oy * R / 30, r * R / 30, 0, 7); c.fill(); }
+      if (moonRed > 0.05) { c.fillStyle = `rgba(120,0,20,${moonRed * 0.12})`; c.fillRect(0, 0, T.W, T.H); } // 붉은 달빛
     }
     if (g.night) for (let i = 0; i < T.NS; i++) if (T.LIT[i]) { // 🏮 등불 칸: 따뜻한 빛
       const [x, y, w, h] = T.SLOTS[i]; c.fillStyle = `rgba(255,190,100,${0.12 + Math.sin(t * 2 + i) * 0.03})`;
