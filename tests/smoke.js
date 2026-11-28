@@ -305,4 +305,21 @@ for (const [diff, seed] of [[0, 1], [1, 2], [3, 3]]) {
   s.en = []; s.toSpawn = 0; TD.step(s, TD.STEP); TD.test.startNow(s); TD.step(s, TD.STEP); assert(!s.shop, '그다음 웨이브엔 떠남');
   const p = TD.create({ seed: 4 }); p.potT = 30; assert(Math.abs(TD.ustat(p, { j: 0, g: 0 }).dmg / TD.ustat(TD.create({ seed: 4 }), { j: 0, g: 0 }).dmg - 1.3) < 1e-9, '힘의 물약');
 }
+// 새 몬스터 3종 + 연못 낚시
+{
+  const g = TD.create({ seed: 7 }); g.stage = 5; g.cur = TD.stageOf(g, 5); g.phase = 'wave'; g.toSpawn = 0;
+  const mk = o => { const e = TD.stageOf(g, 5); g.en.push(Object.assign({ id: g.eid++, mon: 1, boss: false, d: 300, x: 0, y: 0, hp: 100, max: 100, sh: 0, shMax: 0, spd: 0, tr: {}, rad: 22, wave: true, t0: g.time, stunT: 0, immT: 0, poT: 0, slT: 0, vuT: 0, dead: false }, o)); return g.en[g.en.length - 1]; };
+  mk({ slime: 2 }); const k0 = g.st.kills; TD.test.killAll(g); // 모두 처치는 갈라진 조각까지 잡음: 1 + 2 + 4
+  assert(g.st.kills - k0 === 7 && g.en.filter(e => e.slime === 0).length === 4 && !g.en.some(e => !e.dead), '슬라임 두 번 분열');
+  g.en = []; const h = mk({ heal: 1 }), hurt = mk({ hp: 10 }), pois = mk({ hp: 10, poT: 5, poD: 0 });
+  for (let n = 0; n < 92; n++) TD.step(g, TD.STEP);
+  assert(hurt.hp > 20 && pois.hp <= 10, '치유 버섯 (독은 못 채움)');
+  const gold0 = g.gold; TD.test.killAll(g); assert(g.gold === gold0 + 100, '버섯 +100');
+  g.en = []; const iv = mk({ inv: 1, t0: g.time - 3 }); assert(TD.invHid(g, iv), '투명');
+  g.gems = 0; TD.test.killAll(g); assert(g.gems === 5, '유령 보석 +5');
+  TD.useMap(0); assert(TD.fish(g, 2) === null, '연못 없는 맵');
+  TD.useMap(2); const f = TD.fish(g, 2); assert(f && f !== 'miss' && f !== 'boot' && TD.fish(g, 1) === null, '낚시 스테이지당 1번');
+  g.stage++; assert(TD.fish(g, 0) === 'miss', '놓침'); TD.useMap(0);
+  assert(Object.values(TD.FISH).every(x => !x[2] || !x[2].gold || x[2].gold % 20 === 0), '골드 20의 배수');
+}
 console.log('OK');

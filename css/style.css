@@ -182,3 +182,9 @@ table.final{font-size:16px;margin-top:10px}
 table.final td{padding:8px 10px}
 table.final td.rk{font-size:22px;width:44px;text-align:center}
 table.final tr.me{background:rgba(255,143,177,.12)}
+
+/* 🎣 낚시 */
+.fishbar{position:relative;height:46px;margin:14px 6px 0;border-radius:23px;background:linear-gradient(#2a6f9e,#1d4f73);box-shadow:inset 0 2px 6px rgba(0,0,0,.4)}
+.fishbar .fz{position:absolute;top:6px;bottom:6px;border-radius:17px;background:rgba(95,214,138,.75)}
+.fishbar .fz i{position:absolute;left:33%;right:33%;top:0;bottom:0;border-radius:10px;background:#ffd34d}
+.fishbar .fm{position:absolute;top:50%;transform:translate(-50%,-50%);font-size:30px;line-height:1}

@@ -93,6 +93,7 @@
     '<b>🃏 웨이브 카드</b>: 보스 스테이지를 넘길 때마다 카드 3장 중 1장을 골라요. 일반·<span style="color:#8fc0ff">희귀</span>·<span style="color:#ffd34d">전설</span>·<span style="color:#d0a8ff">도박</span>(위험+보상) 등급이 있고, 보석 10으로 다시 뽑을 수 있어요(판당 3번). 같은 직업 카드 3장이면 세트 효과! 단체전에서는 관전 화면 아래 이모지로 <b>응원</b>을 보낼 수 있어요.',
     '<b>맵</b>은 3가지예요: 숲속 정원(기본), 지그재그 계곡(길 짧음·칸 많음), 등불 마을(칸 적음·등불 칸 늘 사거리 +10%). 판마다 <b>✨ 축복 칸</b> 3곳(공격력 +20%)이 생기고, 7스테이지마다 <b>🏪 떠돌이 상인</b>이 와서 골드로 물건을 팔아요(입구 옆 상인을 누르거나 위쪽 버튼).',
     '<b>보스 기술</b>: 보스마다 기술이 있어요(분열·소환·순간이동·흡혈·돌 껍질·블루스크린). 오른쪽 몬스터 정보에서 미리 확인하세요. <b>날씨</b>는 10스테이지마다 바뀌어요: 🌧️ 비 · 🌫️ 안개 · 🌬️ 바람 · ⛈️ 뇌우 · 🌨️ 눈(겨울).',
+    '<b>새 몬스터</b> (5스테이지부터 가끔): 🟢 분열 슬라임(잡으면 작게 두 번 갈라짐) · 🍄 치유 버섯(주변 몬스터 회복, 독에 걸리면 못 받음, 잡으면 +100골드) · 🌫️ 투명 유령(가끔 투명해져서 안 맞음, 잡으면 보석 +5). <b>🎣 등불 마을</b>에서는 연못을 누르면 스테이지마다 한 번 낚시를 할 수 있어요.',
     '사거리가 짧은 또잉이는 길 가까운 칸에, 긴 또잉이는 가운데 칸에 두면 좋아요.',
     '<b>밤(밤 10시~아침 6시)</b>에는 밤 맵이 돼요. 🏮 등불 근처 칸은 사거리 +10%, 🌕 보스는 체력 +25% 대신 선택시민 2번, 🦉 반딧불 유령(등불이나 마우스 불빛 근처에서만 잘 보임)은 보석 +10, ⭐ 별똥별을 누르면 보석 +5 (한 판에 5개면 소원!). 밤 12시 정각엔 무언가 나타나요…',
     '<b>조작</b>: 클릭 = 선택, 끌기 = 자리 바꾸기 · <kbd>Q</kbd> 뽑기 · <kbd>E</kbd> 10번 뽑기 · <kbd>D</kbd> 같은 합성 · <kbd>A</kbd> 랜덤 합성 · <kbd>W</kbd> 판매 · <kbd>S</kbd> 한꺼번에 합성 · <kbd>R</kbd> 자동 합성 · <kbd>P</kbd> 일시정지 · <kbd>Esc</kbd> 선택 해제',
@@ -326,6 +327,11 @@
         if (n >= 500) acc = 0;
       }
       handleEvents(now);
+      if (fishGame && modalKind === 'fish') { const el = $('fishM'); if (el) el.style.left = (fishPos() * 100) + '%'; }
+      if (!paused && !g.over && !spect) { // 💬 오래 가만히 있거나, 가끔 혼잣말
+        if (g.phase === 'wait' && (idleT += dt) > 25) { idleT = 0; say('idle'); }
+        if ((chatT -= dt) <= 0) { chatT = 35 + Math.random() * 30; say(g.night && Math.random() < 0.5 ? 'night' : g.o.winter && Math.random() < 0.5 ? 'winter' : 'chat'); }
+      }
       if (g.night && !paused && !g.over && !g.st.midnight) { const d = new Date(); if (d.getHours() === 0 && d.getMinutes() === 0) T.midnight(g); }
       if (g.night && !paused && !g.over && !spect) {
         if (star && (star.t += dt) > star.life) star = null;
@@ -355,13 +361,16 @@
     for (const e of g.ev) {
       switch (e.t) {
         case 'atk': HAudio.atk(e.j); addFx(e); bounce[e.i] = now; break;
-        case 'kill': dexKill(e); if (fx.length < 600) fx.push({ k: 'pop', x: e.x, y: e.y, r: e.boss ? 60 : 26, c: '#fff', life: 0.3, t: 0 }); HAudio.sys('kill'); break;
-        case 'leak': HAudio.leak(e.boss); flash = e.boss ? 0.6 : 0.25; break;
+        case 'kill': dexKill(e); if (fx.length < 600) fx.push({ k: 'pop', x: e.x, y: e.y, r: e.boss ? 60 : 26, c: '#fff', life: 0.3, t: 0 }); HAudio.sys('kill'); if (e.boss) say('bossKill', true); break;
+        case 'leak': HAudio.leak(e.boss); flash = e.boss ? 0.6 : 0.25; say('leak'); break;
+        case 'bonus': if (fx.length < 600) fx.push({ k: 'txt', s: e.s, x: e.x, y: e.y - 30, life: 1, t: 0, c: '#ffd34d' }); break;
+        case 'heal': if (fx.length < 600) fx.push({ k: 'pop', x: e.x, y: e.y, r: 170, c: '#7dff9a', life: 0.6, t: 0 }); if (Math.random() < 0.15) say('heal'); break;
+        case 'fish': break;
         case 'toast': toast(e.msg); break;
         case 'draw': HAudio.sys('draw'); slotFx(e.i, '#ffffff'); break;
         case 'merge': if (!e.quiet) HAudio.sys('merge'); if (e.i != null) slotFx(e.i, T.GRADES[e.G].c); break;
         case 'sell': case 'up': HAudio.sys(e.t); break;
-        case 'clear': HAudio.sys('clear'); addCum(); if (g.o.mode) { if (g.stage >= 50) earn('inf50'); if (g.stage >= 100) earn('inf100'); if (g.stage >= 150) earn('inf150'); } break;
+        case 'clear': HAudio.sys('clear'); addCum(); if (g.lives <= 10 && !g.saidDanger) { g.saidDanger = 1; say('danger', true); } if (g.o.mode) { if (g.stage >= 50) earn('inf50'); if (g.stage >= 100) earn('inf100'); if (g.stage >= 150) earn('inf150'); } break;
         case 'ghost': HAudio.sys('golden'); if (fx.length < 600) fx.push({ k: 'pop', x: e.x, y: e.y, r: 60, c: '#d6ff8c', life: 0.6, t: 0 }); break;
         case 'gift': HAudio.sys('golden'); if (fx.length < 600) fx.push({ k: 'pop', x: e.x, y: e.y, r: 60, c: '#ff5a5a', life: 0.6, t: 0 }); if (!g.o.test && bump('mttd-gifts') >= 10) earn('santa'); break;
         case 'star': HAudio.sys('star'); if (!g.o.test) { const n = +(localStorage.getItem('mttd-stars') || 0) + 1; localStorage.setItem('mttd-stars', n); if (n >= 20) earn('starHunter'); } break;
@@ -382,11 +391,11 @@
         case 'shadow': HAudio.sys('win'); flash = 0.8; flashCol = '90,40,160'; earn('shadow'); break;
         case 'mission': HAudio.sys('draw'); break;
         case 'claim': HAudio.sys('mission'); toast('보상 받음: ' + T.rewardText(e.m.rw)); if (Object.keys(g.mdone).length >= 50) earn('mis50'); break;
-        case 'wave': HAudio.sys(e.boss ? 'boss' : 'wave'); if (e.boss) toast(g.night ? '🌕 보름달이 붉게 떴어요! ' + T.MONS[g.cur.mon].name + ' (체력 +25%, 잡으면 선택시민 2번)' : '보스 등장! ' + T.MONS[g.cur.mon].name); break;
+        case 'wave': HAudio.sys(e.boss ? 'boss' : 'wave'); if (e.boss) say('boss', true); if (e.boss) toast(g.night ? '🌕 보름달이 붉게 떴어요! ' + T.MONS[g.cur.mon].name + ' (체력 +25%, 잡으면 선택시민 2번)' : '보스 등장! ' + T.MONS[g.cur.mon].name); break;
         case 'special': HAudio.sys('boss'); break;
-        case 'win': case 'lose': HAudio.sys(e.t); endTitles(); showResult(); break;
+        case 'win': case 'lose': HAudio.sys(e.t); say(e.t, true); endTitles(); showResult(); break;
         case 'shiny': slotFx(e.i, '#fff6a8'); HAudio.sys('mission'); earn('shiny'); if (g.st.golden) earn('lucky'); if (g.st.shiny >= 2) earn('twinShiny'); break;
-        case 'goldenSpawn': HAudio.sys('golden'); break;
+        case 'goldenSpawn': HAudio.sys('golden'); say('golden', true); break;
         case 'golden': HAudio.sys('golden'); earn('golden'); if (g.st.shiny) earn('lucky'); if (fx.length < 600) fx.push({ k: 'pop', x: e.x, y: e.y, r: 70, c: '#ffd34d', life: 0.6, t: 0 }); break;
         case 'hiddenOffer': if (modalKind !== 'result') showHiddenOffer(); break;
         case 'hidden': earn('hidden'); slotFx(e.i, '#cfc8ff'); HAudio.sys('win'); flash = 0.6; flashCol = '120,60,220'; toast(`검정 또잉이 탄생! (목숨 −${T.hidCost(g)})`); break;
@@ -504,6 +513,9 @@
       if (e.special) glow(e.x, e.y, e.rad * 1.6, '#ffd34d');
       if (e.golden) glow(e.x, e.y, e.rad * 1.9 + Math.sin(t * 10) * 4, '#ffd34d');
       if (e.shadow) glow(e.x, e.y, e.rad * 2 + Math.sin(t * 4) * 6, '#6a2cff');
+      if (e.slime != null) glow(e.x, e.y, e.rad * 1.5, '#7dffb0');
+      if (e.heal) glow(e.x, e.y, e.rad * 1.5 + Math.sin(t * 5) * 3, '#5dff8a');
+      const invA = e.inv ? (T.invHid(g, e) ? 0.12 : 0.85) : 1; // 🌫️ 투명 유령
       // 반딧불 유령: 등불 근처에서만 또렷하고, 어두운 곳에선 희미
       const ghostA = e.ghost ? (M.LAMPS.some(([lx, ly]) => Math.hypot(e.x - lx, e.y - ly) <= T.LAMP_R) || mouse && Math.hypot(e.x - mouse[0], e.y - mouse[1]) <= TORCH_R ? 1 : 0.15) : 1;
       if (e.ghost) { c.globalAlpha = ghostA; glow(e.x, e.y, e.rad * 1.7, '#d6ff8c'); c.globalAlpha = 1; }
@@ -513,6 +525,7 @@
       c.save(); c.translate(e.x, e.y + sz * 0.36);
       c.scale(flip * (1 - hop * 0.04), 1 + hop * 0.06);
       if (e.stunT > 0) c.globalAlpha = 0.75;
+      if (e.inv) { c.globalAlpha *= invA; c.filter = 'saturate(.3) brightness(1.4)'; }
       if (e.golden) c.filter = 'sepia(1) saturate(4) hue-rotate(-12deg) brightness(1.15)';
       if (e.ghost) { c.filter = 'grayscale(1) brightness(1.9)'; c.globalAlpha = ghostA * 0.8; }
       else if (g.night && !e.golden && !e.fake && c.filter === 'none') c.filter = 'brightness(.72)';
@@ -535,12 +548,28 @@
       if (e.poT > 0) { c.fillStyle = 'rgba(79,209,168,.3)'; c.beginPath(); c.arc(e.x, e.y, e.rad, 0, 7); c.fill(); }
       if (e.slT > 0) { c.strokeStyle = 'rgba(120,190,255,.8)'; c.lineWidth = 2; c.beginPath(); c.arc(e.x, e.y, e.rad + 3, 0, 7); c.stroke(); }
       if (e.stunT > 0) { c.fillStyle = '#ffe14d'; c.font = '16px sans-serif'; c.fillText('★', e.x - 6 + Math.sin(t * 12) * 8, e.y - e.rad - 18); }
+      if (e.heal) { c.fillStyle = '#5dff8a'; c.font = 'bold 18px sans-serif'; c.fillText('✚', e.x + e.rad - 4, e.y - e.rad - 12); }
+      if (invA < 0.5) continue; // 투명할 땐 체력바도 숨김
       const bw = e.rad * 2, by = e.y - e.rad - 10;
       c.fillStyle = 'rgba(20,20,35,.75)'; c.fillRect(e.x - bw / 2 - 1, by - 1, bw + 2, 7);
       const hr = e.hp / e.max;
       c.fillStyle = hr > 0.5 ? '#5fd68a' : hr > 0.25 ? '#ffc24d' : '#ff6b6b'; c.fillRect(e.x - bw / 2, by, bw * hr, 5);
       if (e.sh > 0) { c.fillStyle = '#7fd8ff'; c.fillRect(e.x - bw / 2, by - 4, bw * e.sh / e.shMax, 3); }
       if (e.vuT > 0) { c.fillStyle = '#ffb36b'; c.fillRect(e.x + bw / 2 + 2, by - 1, 4, 7); }
+    }
+    // 🎣 낚시할 수 있으면 연못마다 찌가 둥실
+    if (T.hasPond() && g.fishS !== g.stage) for (const [pc, pr] of pondTops()) {
+      c.font = '46px sans-serif'; c.fillText('🎣', (pc + 1) * M.CW - 23, (pr + 1) * M.CH + 16 + Math.sin(t * 3 + pc) * 4);
+    }
+    // 💬 말풍선
+    bubbles = bubbles.filter(b => t - b.t0 < 2.6 && g.slots[b.i]);
+    for (const b of bubbles) {
+      const [x, y] = T.SLOTS[b.i]; c.font = 'bold 25px Jua, sans-serif';
+      const w = c.measureText(b.s).width + 28, bx = Math.min(T.W - w - 4, Math.max(4, x - w / 2)), by = Math.max(4, y - 96);
+      c.globalAlpha = Math.min(1, (2.6 - (t - b.t0)) / 0.3, (t - b.t0) / 0.15);
+      c.fillStyle = '#fff'; c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 2;
+      c.beginPath(); c.roundRect(bx, by, w, 42, 18); c.moveTo(x - 9, by + 41); c.lineTo(x, by + 54); c.lineTo(x + 9, by + 41); c.fill();
+      c.fillStyle = '#3a2a4a'; c.textAlign = 'center'; c.fillText(b.s, bx + w / 2, by + 30); c.textAlign = 'start'; c.globalAlpha = 1;
     }
 
     // 효과
@@ -640,7 +669,48 @@
       }
     }
   }
-  // 🐾 마스코트 또잉이: 잔디밭 바깥 둘레를 천천히 걷고, 가끔 골드를 주워 옴. 누르면 쓰다듬기
+  // 💬 또잉이 말풍선: 일이 생기면 아무 또잉이나 한마디 (자는 또잉이는 빼고, 한 번에 2개까지)
+  const LINES = {
+    boss: ['무서워…', '보스다!!', '덤벼라!'], golden: ['돈이다!', '반짝반짝!', '잡아라!'], leak: ['아야!', '놓쳤다…', '앗!'],
+    bossKill: ['만세!', '해냈다!', '또잉!'], idle: ['심심해…', '빨리 하자~', '하암…'], heal: ['버섯 먼저 잡아!', '독으로 막자!'],
+    chat: ['또잉!', '힘내자!', '배고파…', '오늘도 열심히!', '나 좀 강화해 줘'], night: ['어두워…', '졸려…', '별이 예쁘다'],
+    winter: ['추워…', '눈이다!'], danger: ['위험해!', '정신 차려!'], win: ['이겼다!!', '최고야!'], lose: ['으앙…', '다음엔 꼭!'],
+  };
+  let bubbles = [], sayT = 0, idleT = 0, chatT = 30;
+  function say(k, force) {
+    const now = performance.now() / 1000;
+    if (spect || bubbles.length >= 2 || !force && now - sayT < 4) return;
+    const cand = []; g.slots.forEach((u, i) => { if (u && !bubbles.some(b => b.i === i) && !isAsleep(i, u, now)) cand.push(i); });
+    if (!cand.length) return;
+    const L = LINES[k]; sayT = now;
+    bubbles.push({ i: cand[Math.floor(Math.random() * cand.length)], s: L[Math.floor(Math.random() * L.length)], t0: now });
+  }
+  // 🎣 연못 낚시: 움직이는 찌가 초록 칸에 올 때 누르기 (노란 칸 = 완벽)
+  const PONDS = () => M.DECO.filter(d => d[2] === 'P');
+  const pondTops = () => PONDS().filter(([c, r], _, a) => !a.some(([c2, r2]) => c2 === c - 1 && r2 === r || c2 === c && r2 === r - 1)); // 연못마다 왼쪽 위 칸
+  let fishGame = null;
+  function showFish() {
+    if (g.over) return;
+    if (g.fishS === g.stage) { toast('이번 스테이지엔 이미 낚시했어요 · 다음 스테이지에 또 와요'); return; }
+    const w = 0.24, a = 0.08 + Math.random() * (0.84 - w);
+    fishGame = { t0: performance.now(), z: [a, a + w], spd: 2.6 + Math.random() * 1.2 };
+    openModal('fish', `<h2>🎣 연못 낚시</h2><p class="muted">찌가 <b style="color:#5fd68a">초록 칸</b>에 왔을 때 [낚아채기]! <b style="color:#ffd34d">노란 칸</b>이면 완벽 · 스테이지마다 1번</p>
+      <div class="fishbar"><div class="fz" style="left:${a * 100}%;width:${w * 100}%"><i></i></div><div class="fm" id="fishM">🎏</div></div>
+      <div class="row" style="margin-top:14px"><button class="big pink" data-act="fishGo">낚아채기!</button><button class="big" data-act="close">그만</button></div>`);
+  }
+  const fishPos = () => 0.5 - 0.5 * Math.cos((performance.now() - fishGame.t0) / 1000 * fishGame.spd);
+  function fishGo() {
+    if (!fishGame) return;
+    const p = fishPos(), [a, b] = fishGame.z, m = (a + b) / 2; fishGame = null;
+    const k = T.fish(g, Math.abs(p - m) <= (b - a) * 0.17 ? 2 : p >= a && p <= b ? 1 : 0);
+    if (!k) { closeModal(); return; }
+    const F = T.FISH[k];
+    if (k === 'gold') { earn('goldFish'); flash = 0.5; flashCol = '255,215,80'; }
+    HAudio.sys(k === 'gold' ? 'win' : k === 'miss' || k === 'boot' ? 'error' : 'golden');
+    openModal('fish', `<h2>🎣 연못 낚시</h2><div style="font-size:64px;text-align:center">${F[0]}</div><p style="text-align:center;font-size:18px">${F[1]}</p>
+      <div class="row" style="margin-top:12px"><button data-act="close">닫기</button></div>`);
+  }
+  // 🐾 마스코트 또잉이:잔디밭 바깥 둘레를 천천히 걷고, 가끔 골드를 주워 옴. 누르면 쓰다듬기
   const MPATH = (() => { const x0 = M.CW - 40, x1 = M.CW * 16 + 40, y0 = M.CH - 42, y1 = M.CH * 12 + 42; return [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]; })();
   const MLEN = MPATH.slice(1).reduce((a, q, i) => a + Math.hypot(q[0] - MPATH[i][0], q[1] - MPATH[i][1]), 0);
   function mascPos(t) {
@@ -856,6 +926,7 @@
     xmas: ['🎄', '메리 또잉마스', '크리스마스(12/24~25)에 1판'], santa: ['🎅', '산타 도우미', '모든 판 합쳐 선물상자 몬스터 10개 열기 (크리스마스)'],
     dexU: ['🧑‍🔬', '또잉이 박사', '도감의 또잉이 50칸 모두 채우기'], dexM: ['🔬', '몬스터 박사', '도감의 일반 몬스터 60종 모두 잡기'],
     fullBus: ['👥', '만원 버스', '5명 이상 단체전 1판 끝까지'], silver: ['🥈', '아깝다', '단체전 최종 순위 2등 3번'], host5: ['🎤', '방장님', '방을 만들어 단체전 5판 끝까지'],
+    goldFish: ['🐟', '황금 낚시꾼', '등불 마을 연못에서 황금 물고기 낚기'],
   };
   const NM_TIER = n => n >= 35 ? 4 : n >= 25 ? 3 : n >= 15 ? 2 : n >= 5 ? 1 : 0; // 칭호 개수 → 이름 색 (동·은·금·무지개)
   const repOf = p => (typeof p.rp === 'string' && ttl(p).includes(p.rp)) ? TITLES[p.rp][0] + ' ' : ''; // 대표 칭호 (가진 것만)
@@ -928,7 +999,8 @@
   let DEX; try { DEX = JSON.parse(localStorage.getItem('mttd-dex')) || {}; } catch (e) { DEX = {}; }
   DEX.u = DEX.u || {}; DEX.m = DEX.m || {}; DEX.v = DEX.v || {};
   let dexDirty = false;
-  const DEX_V = [['golden', '💰', '황금 몬스터'], ['fake', '👻', '가짜 또잉이'], ['ghost', '🦉', '반딧불 유령'], ['gift', '🎁', '선물상자']];
+  const DEX_V = [['golden', '💰', '황금 몬스터'], ['fake', '👻', '가짜 또잉이'], ['ghost', '🦉', '반딧불 유령'], ['gift', '🎁', '선물상자'],
+    ['slime', '🟢', '분열 슬라임'], ['heal', '🍄', '치유 버섯'], ['inv', '🌫️', '투명 유령']];
   const dexUKeys = () => T.JOBS.flatMap((_, j) => [0, 1, 2, 3, 4, 5].map(G => j + '_' + G)).concat(['h_6', 'h_7']);
   const dexMKeys = () => T.MONS.slice(1).map(m => m.id);
   const dexCount = () => [dexUKeys().filter(k => DEX.u[k]).length, dexUKeys().length, dexMKeys().filter(k => DEX.m[k]).length + DEX_V.filter(([k]) => DEX.v[k]).length, dexMKeys().length + DEX_V.length];
@@ -989,7 +1061,7 @@
 
   // ---------- 입력 ----------
   function act(a, d) {
-    HAudio.init();
+    HAudio.init(); idleT = 0;
     if (a === 'solo') return start(false);
     if (a === 'testmode') return start(true);
     if (a === 'create' || a === 'join') return netGo(a);
@@ -1048,6 +1120,7 @@
       case 'claimAll': T.claimAll(g); break;
       case 'hidden': showHiddenOffer(); break;
       case 'hiddenYes': if (T.unlockHidden(g)) closeModal(); break;
+      case 'fishGo': fishGo(); break;
       case 'find': sel = g.slots.findIndex(u => u && u.j === +d.j && u.g === +d.g); break;
       case 'dps': showDps(); break;
       case 'help': showHelp(); break;
@@ -1109,7 +1182,8 @@
   cv.addEventListener('pointerdown', e => {
     if (!g) return;
     HAudio.init();
-    const [x, y] = pt(e), i = slotAt(x, y);
+    const [x, y] = pt(e), i = slotAt(x, y); idleT = 0;
+    if (!spect && PONDS().some(([pc, pr]) => pc === Math.floor(x / M.CW) && pr === Math.floor(y / M.CH))) { showFish(); return; }
     if (!spect && g.shop) { const [sx, sy] = shopPos(); if (Math.hypot(x - sx, y - sy) < 45) { showShop(); return; } }
     if (!spect) { const [mx, my] = mascPos(performance.now() / 1000); if (Math.hypot(x - mx, y - my) < 40) {
       mascPet = performance.now(); HAudio.sys('pet'); if (bump('mttd-pets') >= 30) earn('pet'); return;

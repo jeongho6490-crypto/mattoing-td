@@ -375,7 +375,7 @@
       mascJ: o.seed % 8, mascT: 40, boltT: 12, mapId: M.id, bless: [], shop: null, potT: 0,
       uid: 1, eid: 1, up: JOBS.map(() => [0, 0, 0]), picks: [], spCd: [0, 0, 0, 0, 0], auto: false, autoT: 0, mT: 0,
       st: { kills: 0, boss: 0, draws: 0, merges: 0, ups: 0, streak: 0, sp: 0, clutch: 0, sellLeg: 0, konami: 0, hidden: 0, shiny: 0, golden: 0, sells: 0, quick: 0, bossFast: 0, infSt: 0, spk1: 0, spk2: 0, spk3: 0, spk4: 0, spk5: 0, maxU: 0, bossLeak: 0, lucky: 0, fake: 0, rainbow: 0, shadow: 0, ghost: 0, stars: 0, midnight: 0, midKill: 0, gifts: 0, cardsUsed: 0 }, leaked: false,
-      mdone: {}, mready: {}, dps: [], ev: [], over: null,
+      mdone: {}, mready: {}, dps: [], ev: [], over: null, seen: {}, fishS: 0,
     };
     blessSlots(g);
     return g;
@@ -612,8 +612,21 @@
     return e;
   }
 
+  // 새 몬스터 3종: 웨이브 몹 하나가 바뀜 [그림 몬스터 번호, 처음 나올 때 안내]
+  const NEWMOB = {
+    slime: [1, '🟢 분열 슬라임 등장! 잡으면 작게 두 번 갈라져요'],
+    heal: [2, '🍄 치유 버섯 등장! 3초마다 주변 몬스터 체력을 채워요 (독에 걸린 몬스터는 못 채움) · 잡으면 +100골드'],
+    inv: [7, '🌫️ 투명 유령 등장! 4초 중 1.5초는 투명해서 안 맞아요 · 잡으면 보석 +5'],
+  };
+  function newMob(g, e) {
+    const k = Object.keys(NEWMOB)[Math.floor(g.rng() * 3)];
+    e.mon = NEWMOB[k][0]; e[k] = k === 'slime' ? 2 : 1; // 슬라임 숫자 = 남은 분열 횟수
+    if (!g.seen[k]) { g.seen[k] = 1; toast(g, NEWMOB[k][1]); }
+  }
+  const invHid = (g, e) => !!e.inv && (g.time - e.t0) % 4 >= 2.5;
+
   function hit(g, e, a, o, src) {
-    if (e.dead || a <= 0) return;
+    if (e.dead || a <= 0 || invHid(g, e)) return;
     if (e.tr.evade && !o.noEvade && g.rng() < 0.25) return;
     if (e.tr.armor && !o.noArmor) a = Math.max(a * 0.25, a - (8 + 1.8 * g.stage) * (g.buff.armorHalf ? 0.5 : 1));
     if (e.vuT > 0) a *= 1 + e.vuM;
@@ -633,7 +646,14 @@
   function kill(g, e, src) {
     e.dead = true; e.hp = 0;
     g.st.kills++; if (src) src.kl++;
-    ev(g, 'kill', { x: e.x, y: e.y, boss: e.boss, mon: e.mon, v: e.golden ? 'golden' : e.fake ? 'fake' : e.ghost ? 'ghost' : e.gift ? 'gift' : '' });
+    ev(g, 'kill', { x: e.x, y: e.y, boss: e.boss, mon: e.mon, v: e.golden ? 'golden' : e.fake ? 'fake' : e.ghost ? 'ghost' : e.gift ? 'gift' : e.slime != null ? 'slime' : e.heal ? 'heal' : e.inv ? 'inv' : '' });
+    if (e.heal) { g.gold += 100; ev(g, 'bonus', { x: e.x, y: e.y, s: '+100 💰' }); }
+    if (e.inv) { g.gems += 5; ev(g, 'bonus', { x: e.x, y: e.y, s: '💎+5' }); }
+    if (e.slime > 0) for (let k = 0; k < 2; k++) {
+      const tr = Object.assign({}, e.tr); delete tr.split;
+      const c = spawnE(g, { mon: e.mon, boss: false, last: false, hp: e.max * 0.35, sh: 0, spd: e.spd * 1.1, tr }, { wave: e.wave, slime: e.slime - 1 });
+      c.d = Math.max(0, e.d - k * 14); c.rad = e.rad * 0.78; [c.x, c.y] = posAt(c.d);
+    }
     if (e.golden) { g.gold += 1000; g.st.golden++; ev(g, 'golden', { x: e.x, y: e.y }); toast(g, '💰 황금 몬스터 처치! +1000골드'); }
     if (e.fake) { g.picks.push(5); g.st.fake++; ev(g, 'fake', { x: e.x, y: e.y }); toast(g, '👻 가짜 또잉이를 잡았어요! 레전더리 선택시민 1번'); }
     if (e.gift) { // 🎁 선물상자: 골드 500 / 보석 20 / 에픽 선택시민 중 하나
@@ -696,9 +716,9 @@
     let tg = null, inR = null;
     if (jj === 4) {
       let best = -1;
-      for (const e of g.en) if (!e.dead && e.hp + e.sh > best) { best = e.hp + e.sh; tg = e; }
+      for (const e of g.en) if (!e.dead && !invHid(g, e) && e.hp + e.sh > best) { best = e.hp + e.sh; tg = e; }
     } else {
-      inR = g.en.filter(e => !e.dead && (e.x - x) ** 2 + (e.y - y) ** 2 <= (s.r + e.rad) ** 2).sort((a, b) => b.d - a.d);
+      inR = g.en.filter(e => !e.dead && !invHid(g, e) && (e.x - x) ** 2 + (e.y - y) ** 2 <= (s.r + e.rad) ** 2).sort((a, b) => b.d - a.d);
       tg = inR[0];
     }
     if (!tg) return false;
@@ -859,6 +879,7 @@
         if (!g.cur.boss && g.rng() < 0.01 * (g.buff.luck ? 2 : 1)) { e.golden = true; e.spd *= 1.8; ev(g, 'goldenSpawn'); toast(g, '💰 황금 몬스터 등장! 도망가기 전에 잡아요'); }
         else if (g.night && !g.cur.boss && g.rng() < 0.02) { e.ghost = true; }
         else if (g.xmas && !g.cur.boss && g.rng() < 0.03) { e.gift = true; }
+        else if (!g.cur.boss && g.stage >= 5 && g.rng() < 0.045) newMob(g, e);
         else if (!g.cur.boss && g.rng() < 0.001) { e.fake = true; e.fj = rndJob(g); e.spd *= 1.5; ev(g, 'goldenSpawn'); toast(g, '👻 또잉이…? 가짜 또잉이가 나타났어요! 잡으면 레전더리'); }
         g.toSpawn--; g.spawnT += g.cur.gap;
       }
@@ -874,6 +895,10 @@
       if (e.stunT <= 0) e.d += e.spd * (e.slT > 0 ? e.slM : 1) * (e.tr.rage && e.hp < e.max * 0.5 ? 1.6 : 1) * spdM * dt;
       const sk = e.boss && !e.special && BOSS_SK[e.mon];
       if (sk && (e.skT = (e.skT || 0) + dt) >= sk.cd) { e.skT = 0; sk.f(g, e); ev(g, 'bossSkill', { x: e.x, y: e.y, n: sk.n }); }
+      if (e.heal && (e.hlT = (e.hlT || 0) + dt) >= 3) { // 🍄 치유 버섯
+        e.hlT = 0; ev(g, 'heal', { x: e.x, y: e.y });
+        for (const o of near(g, e.x, e.y, 170)) if (!o.boss && o.poT <= 0) o.hp = Math.min(o.max, o.hp + o.max * 0.15);
+      }
       if (e.d >= L) { leak(g, e); if (g.over) return; continue; }
       [e.x, e.y] = posAt(e.d);
     }
@@ -932,6 +957,24 @@
     return { units, en };
   }
 
+  // 🎣 연못 낚시: 연못 있는 맵에서 스테이지마다 1번. q = 화면 미니게임 결과 (0 놓침, 1 성공, 2 완벽)
+  const FISH = {
+    miss: ['💨', '놓쳤어요…'], boot: ['👢', '낡은 장화… 꽝!'], g: ['🐟', '붕어! +100골드', { gold: 100 }],
+    gem: ['🐚', '반짝이는 조개! 보석 +5', { gems: 5 }], big: ['🐠', '열대어! +300골드', { gold: 300 }],
+    gold: ['🌟', '황금 물고기!! +1000골드 · 보석 +20', { gold: 1000, gems: 20 }],
+  };
+  const hasPond = () => M.DECO.some(d => d[2] === 'P');
+  function fish(g, q) {
+    if (g.over || !hasPond() || g.fishS === g.stage) return null;
+    g.fishS = g.stage;
+    let k = 'miss';
+    if (q) { const r = g.rng() * (q === 2 ? 0.9 : 1); k = r < (q === 2 ? 0.05 : 0.01) ? 'gold' : r < 0.45 ? 'g' : r < 0.75 ? 'gem' : r < 0.9 ? 'big' : 'boot'; }
+    const rw = FISH[k][2] || {};
+    g.gold += rw.gold || 0; g.gems += rw.gems || 0;
+    ev(g, 'fish', { k });
+    return k;
+  }
+
   // 테스트 모드 전용
   const test = {
     give(g, gold, gems) { g.gold += gold; g.gems += gems; },
@@ -948,6 +991,6 @@
     W: M.W, H: M.H, L, PTS, SLOTS, NS, ORDER, LIT, LAMP_R: M.lampR, mapId: M.id, useMap, buy, SHOP, star, midnight, CARDS, RAR, cardText, chooseCard, rerollCards, WEATHER, weather, weatherAt, gust, BOSS_SK, drawCost, posAt, STEP: 1 / 30,
     JOBS, GRADES, DIFFS, SPEEDS, TRAITS, MONS, SPECIAL, SP_CD, UPG, MISSIONS,
     create, step, draw, draw10, mergeSame, mergeRandom, mergeAll, sell, swap, upgrade, upCost, pick, summonSpecial,
-    ustat, counts, rewardText, seatJob, claim, claimAll, stageOf, canHidden, hidCost, unlockHidden, secret, HID_MUL, RAIN_MUL, snap, unsnap, test,
+    ustat, counts, rewardText, seatJob, claim, claimAll, stageOf, canHidden, hidCost, unlockHidden, secret, HID_MUL, RAIN_MUL, snap, unsnap, test, NEWMOB, invHid, FISH, fish, hasPond,
   };
 })(window);
