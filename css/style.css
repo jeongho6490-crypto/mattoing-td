@@ -145,6 +145,11 @@ button.hid{background:#1c1430;border-color:#9b6bff;color:#e4dcff;font-weight:700
 .ttl{font-size:13px;margin-left:2px}
 .ttl b{color:#ffd34d;margin-right:2px}
 .titles .locked{opacity:.4}
+.titles .got{cursor:pointer;border-radius:8px;padding:1px 4px}
+.titles .got:hover{background:rgba(255,255,255,.08)}
+.titles .rep{background:rgba(255,143,177,.25);outline:1px solid #ff8fb1}
+.nm1{color:#e0a06a}.nm2{color:#dfe7f2;text-shadow:0 0 6px rgba(220,235,255,.5)}.nm3{color:#ffd34d;text-shadow:0 0 8px rgba(255,211,77,.55)}
+.nm4{background:linear-gradient(90deg,#ff6b8b,#ffb84d,#fff35c,#5cff8a,#5cc8ff,#b07bff);-webkit-background-clip:text;background-clip:text;color:transparent}
 .titles{margin-top:6px;color:#e4dcff;font-weight:400}
 .titles span{margin-right:8px}
 /* 미션 받기 */

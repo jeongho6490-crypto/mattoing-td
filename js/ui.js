@@ -129,8 +129,13 @@
     HAudio.init();
     localStorage.setItem('mttd-nick', $('oNick').value.trim());
     g = T.create(Object.assign(cleanOpt(opt || readOpt('o')), { test, seat: seat ? Math.max(1, Math.min(10, seat | 0)) : 0, night: ART.NIGHT }));
-    g.pets = pets; g.cumK = g.cumD = 0; star = null; starT = 20 + Math.random() * 40;
-    earn('newbie'); if (ART.NIGHT) earn('night');
+    g.pets = pets; g.cumK = g.cumD = g.cumS = g.cumB = 0; star = null; starT = 20 + Math.random() * 40;
+    earn('newbie'); if (ART.NIGHT) earn('night'); if (ART.WINTER) earn('snowman');
+    if (!test) { // 개근상: 플레이한 날짜 (최근 30일치만 보관)
+      let ds = []; try { ds = JSON.parse(localStorage.getItem('mttd-days')) || []; } catch (e) { }
+      const today = new Date().toDateString(); if (!ds.includes(today)) ds = ds.concat(today).slice(-30);
+      localStorage.setItem('mttd-days', JSON.stringify(ds)); if (ds.length >= 7) earn('daily');
+    }
     sel = -1; fx = []; paused = false; lastPicks = 0; flash = 0; misTab = 'combo';
     $('gSpeed').value = g.speed;
     showScreen('scGame');
@@ -162,9 +167,9 @@
     const msg = $('netMsg');
     msg.textContent = kind === 'create' ? '방 만드는 중…' : '입장하는 중…';
     try {
-      if (kind === 'create') room = await MTTD_ROOM.host({ n: nick(), tt: myTitles(), h: 1, ph: 'lobby', opt: cleanOpt(readOpt('o')), gn: 0 });
+      if (kind === 'create') room = await MTTD_ROOM.host({ n: nick(), tt: myTitles(), rp: myRep(), h: 1, ph: 'lobby', opt: cleanOpt(readOpt('o')), gn: 0 });
       else {
-        room = await MTTD_ROOM.join($('oCode').value, { n: nick(), tt: myTitles(), ph: 'lobby' });
+        room = await MTTD_ROOM.join($('oCode').value, { n: nick(), tt: myTitles(), rp: myRep(), ph: 'lobby' });
         const H = hostP(); seenGn = H ? H.gn : 0; // 이미 시작된 판에는 끼지 않고 순위만 봄
       }
       localStorage.setItem('mttd-nick', $('oNick').value.trim());
@@ -193,7 +198,7 @@
     renderLobby();
   }
   function rankHtml() {
-    return ranked().map((p, i) => `<li data-act="watch" data-id="${esc(p.id)}" class="${p.id === watchId ? 'cur' : ''}"><b>${i + 1}</b> ${esc(p.n)}${titleOf(p)}${p.id === room.me ? ' <span class="tag me">나</span>' : ''}
+    return ranked().map((p, i) => `<li data-act="watch" data-id="${esc(p.id)}" class="${p.id === watchId ? 'cur' : ''}"><b>${i + 1}</b> ${nameOf(p)}${titleOf(p)}${p.id === room.me ? ' <span class="tag me">나</span>' : ''}
       <span class="muted">${+p.sn >= 1 && +p.sn <= 10 && p.ph !== 'lobby' ? T.JOBS[T.seatJob(+p.sn)].n + ' · ' : ''}${p.ph === 'play' ? `${+p.st || 0}스테이지 ❤${+p.lv || 0}` : p.ph === 'lobby' ? '대기 중' : `${PH[p.ph] || ''} ${+p.st || 0}스테이지`}</span></li>`).join('');
   }
   function renderLobby() {
@@ -202,7 +207,7 @@
     $('lbSetNote').textContent = host ? '방장만 바꿀 수 있어요' : '방장이 정해요';
     const ps = Object.entries(room.all).sort((a, b) => ttl(b[1]).length - ttl(a[1]).length || !!b[1].h - !!a[1].h);
     $('lbCount').textContent = ps.length + '/' + MTTD_ROOM.MAX;
-    setH($('lbList'), ps.map(([id, p]) => `<li><b>${esc(p.n)}</b>${titleOf(p)}${p.h ? ' <span class="tag">방장</span>' : ''}${id === room.me ? ' <span class="tag me">나</span>' : ''} <span class="muted">${PH[p.ph] || ''}</span></li>`).join(''));
+    setH($('lbList'), ps.map(([id, p]) => `<li>${nameOf(p)}${titleOf(p)}${p.h ? ' <span class="tag">방장</span>' : ''}${id === room.me ? ' <span class="tag me">나</span>' : ''} <span class="muted">${PH[p.ph] || ''}</span></li>`).join(''));
     $('lbStart').classList.toggle('hidden', !host); $('lbWait').classList.toggle('hidden', host);
     const playing = ps.some(([, p]) => p.ph && p.ph !== 'lobby');
     $('lbWatch').classList.toggle('hidden', !playing);
@@ -243,7 +248,7 @@
     const h = el.height * 0.09;
     c.fillStyle = 'rgba(10,12,30,.7)'; c.fillRect(0, 0, el.width, h);
     c.fillStyle = '#fff'; c.font = Math.round(h * 0.65) + 'px Jua, sans-serif';
-    c.fillText(p ? `${String(p.n).slice(0, 8)}${titleOf(p, true)} · ${+p.st || 0}스테이지 · ❤${+p.lv || 0}${p.ph === 'dead' ? ' · 탈락' : p.ph === 'won' ? ' · 클리어' : ''}` : '관전할 사람이 없어요', 8, h * 0.72);
+    c.fillText(p ? `${repOf(p)}${String(p.n).slice(0, 8)}${titleOf(p, true)} · ${+p.st || 0}스테이지 · ❤${+p.lv || 0}${p.ph === 'dead' ? ' · 탈락' : p.ph === 'won' ? ' · 클리어' : ''}` : '관전할 사람이 없어요', 8, h * 0.72);
   }
 
   function spectBar() {
@@ -267,11 +272,12 @@
     // 동점이면 더 오래 버틴 사람, 그래도 같으면 ID 순 → 모두에게 같은 순위
     finalShown = pg; showFinal(ps.sort((a, b) => finalScore(b) - finalScore(a) || (+resOf(b).t || 0) - (+resOf(a).t || 0) || (a.id < b.id ? -1 : 1)));
     if (ps[0].id === room.me) earn('first');
+    if (ps[1].id === room.me && !g.o.test && bump('mttd-second') >= 3) earn('silver');
   }
   function showFinal(ps) {
     const medal = ['🥇', '🥈', '🥉'];
     openModal('final', `<div class="result"><h2>최종 순위</h2>
-      <table class="dps final">${ps.map((p, i) => { const r = resOf(p); return `<tr class="${p.id === room.me ? 'me' : ''}"><td class="rk">${medal[i] || i + 1}</td><td><b>${esc(String(p.n).slice(0, 8))}</b>${titleOf(p)}${p.id === room.me ? ' <span class="tag me">나</span>' : ''}</td>
+      <table class="dps final">${ps.map((p, i) => { const r = resOf(p); return `<tr class="${p.id === room.me ? 'me' : ''}"><td class="rk">${medal[i] || i + 1}</td><td>${nameOf(p)}${titleOf(p)}${p.id === room.me ? ' <span class="tag me">나</span>' : ''}</td>
         <td>${r.r === 'win' ? '클리어!' : (+r.st || 0) + '스테이지 탈락'}</td><td class="n">❤ ${+r.lv || 0}</td></tr>`; }).join('')}</table>
       <div class="row center" style="margin-top:14px"><button class="big pink" data-act="tolobby">대기실로</button><button class="big" data-act="close">닫기</button></div></div>`);
     HAudio.sys('win');
@@ -328,16 +334,16 @@
         case 'star': HAudio.sys('star'); if (!g.o.test) { const n = +(localStorage.getItem('mttd-stars') || 0) + 1; localStorage.setItem('mttd-stars', n); if (n >= 20) earn('starHunter'); } break;
         case 'wish': HAudio.sys('win'); flash = 0.6; flashCol = '255,246,176'; break;
         case 'midnight': HAudio.sys('win'); flash = 0.7; flashCol = '120,80,220'; earn('midnight'); break;
-        case 'jackpot': HAudio.sys('win'); flash = 0.7; flashCol = '255,215,80'; break;
-        case 'rainbow': HAudio.sys('win'); flash = 0.7; flashCol = '255,150,230'; slotFx(e.i, '#ff9ee8'); break;
-        case 'fake': HAudio.sys('golden'); if (fx.length < 600) fx.push({ k: 'pop', x: e.x, y: e.y, r: 70, c: '#ff8fb1', life: 0.6, t: 0 }); break;
+        case 'jackpot': earn('jackpot'); HAudio.sys('win'); flash = 0.7; flashCol = '255,215,80'; break;
+        case 'rainbow': earn('rainbow'); HAudio.sys('win'); flash = 0.7; flashCol = '255,150,230'; slotFx(e.i, '#ff9ee8'); break;
+        case 'fake': earn('fakeHunter'); HAudio.sys('golden'); if (fx.length < 600) fx.push({ k: 'pop', x: e.x, y: e.y, r: 70, c: '#ff8fb1', life: 0.6, t: 0 }); break;
         case 'shadow': HAudio.sys('win'); flash = 0.8; flashCol = '90,40,160'; earn('shadow'); break;
         case 'mission': HAudio.sys('draw'); break;
         case 'claim': HAudio.sys('mission'); toast('보상 받음: ' + T.rewardText(e.m.rw)); if (Object.keys(g.mdone).length >= 50) earn('mis50'); break;
         case 'wave': HAudio.sys(e.boss ? 'boss' : 'wave'); if (e.boss) toast('보스 등장! ' + T.MONS[g.cur.mon].name); break;
         case 'special': HAudio.sys('boss'); break;
         case 'win': case 'lose': HAudio.sys(e.t); endTitles(); showResult(); break;
-        case 'shiny': slotFx(e.i, '#fff6a8'); HAudio.sys('mission'); earn('shiny'); if (g.st.golden) earn('lucky'); break;
+        case 'shiny': slotFx(e.i, '#fff6a8'); HAudio.sys('mission'); earn('shiny'); if (g.st.golden) earn('lucky'); if (g.st.shiny >= 2) earn('twinShiny'); break;
         case 'goldenSpawn': HAudio.sys('golden'); break;
         case 'golden': HAudio.sys('golden'); earn('golden'); if (g.st.shiny) earn('lucky'); if (fx.length < 600) fx.push({ k: 'pop', x: e.x, y: e.y, r: 70, c: '#ffd34d', life: 0.6, t: 0 }); break;
         case 'hiddenOffer': if (modalKind !== 'result') showHiddenOffer(); break;
@@ -347,6 +353,7 @@
       }
     }
     g.ev.length = 0;
+    if (!g.gem500 && g.gems >= 500) { g.gem500 = 1; earn('gemHoard'); }
     HAudio.setBgm(g.over ? 'off' : g.en.some(e => e.boss) ? 'boss' : g.night ? 'night' : 'normal');
     if (g.picks.length > lastPicks && !modalKind) showPicks();
     lastPicks = g.picks.length;
@@ -667,7 +674,17 @@
     golden: ['💰', '황금 사냥꾼', '황금 몬스터 처치'], lucky: ['🍀', '행운아', '한 판에 반짝 또잉이 + 황금 몬스터 처치'], secret: ['🎮', '비밀 커맨드', '숨겨진 커맨드 입력'],
     owl: ['🦉', '올빼미', '밤 맵에서 5판 끝내기'], wake: ['⏰', '모닝콜', '새벽 2~5시에 졸린 또잉이 10번 깨우기 (누르면 깨요)'], starHunter: ['🌠', '별 사냥꾼', '모든 판 합쳐 별똥별 20개'], midnight: ['🧛', '자정의 사냥꾼', '밤 12시 정각에 나타나는 자정의 박쥐 왕 처치'],
     mis50: ['📋', '미션 마스터', '한 판에 미션 50개 받기'], slayer: ['⚔️', '학살자', '모든 판 합쳐 몬스터 3만 마리 처치'], gacha: ['🎲', '뽑기 중독', '모든 판 합쳐 뽑기 3,000번'],
+    rainbow: ['🌈', '무지개 탄생', '무지개 또잉이 만들기'], fakeHunter: ['👻', '진짜를 찾아라', '가짜 또잉이 처치'], jackpot: ['🎰', '잭팟', '골드를 정확히 7,700으로 맞추기'],
+    snowman: ['❄️', '눈사람', '겨울 맵(12~2월)에서 1판'], moonHunter: ['🌕', '보름달 사냥꾼', '모든 판 합쳐 밤에 보스 10마리 처치'], twinShiny: ['💫', '반짝 쌍둥이', '한 판에 반짝 또잉이 2마리 뽑기'],
+    allClear: ['🏆', '전 난이도 정복', '쉬움~익스트림 6개 난이도 모두 클리어'], bare: ['🧹', '맨주먹', '강화 없이 클리어'], gemHoard: ['💎', '보석 수집가', '보석 500개를 한 번에 들고 있기'],
+    seller: ['💸', '판매왕', '모든 판 합쳐 1,000마리 판매'], streak3: ['🔁', '3연승', '3판 연속 클리어'], daily: ['📅', '개근상', '서로 다른 7일에 플레이'],
+    fullBus: ['👥', '만원 버스', '5명 이상 단체전 1판 끝까지'], silver: ['🥈', '아깝다', '단체전 최종 순위 2등 3번'], host5: ['🎤', '방장님', '방을 만들어 단체전 5판 끝까지'],
   };
+  const NM_TIER = n => n >= 35 ? 4 : n >= 25 ? 3 : n >= 15 ? 2 : n >= 5 ? 1 : 0; // 칭호 개수 → 이름 색 (동·은·금·무지개)
+  const repOf = p => (typeof p.rp === 'string' && ttl(p).includes(p.rp)) ? TITLES[p.rp][0] + ' ' : ''; // 대표 칭호 (가진 것만)
+  const nameOf = p => `${repOf(p)}<b class="nm${NM_TIER(ttl(p).length)}">${esc(String(p.n).slice(0, 8))}</b>`;
+  const myRep = () => { const r = localStorage.getItem('mttd-rep'); return myTitles().includes(r) ? r : ''; };
+  const bump = key => { const n = +(localStorage.getItem(key) || 0) + 1; localStorage.setItem(key, n); return n; };
   const ttl = p => Array.isArray(p.tt) ? [...new Set(p.tt.filter(k => typeof k === 'string' && TITLES[k]))] : []; // 받은 값은 검사
   const myTitles = () => { try { return (JSON.parse(localStorage.getItem('mttd-titles')) || []).filter(k => TITLES[k]); } catch (e) { return []; } };
   function earn(k) {
@@ -688,9 +705,20 @@
     if (room) earn('team');
     if (g.night && !g.o.test) { const n = +(localStorage.getItem('mttd-nights') || 0) + 1; localStorage.setItem('mttd-nights', n); if (n >= 5) earn('owl'); }
     if (g.trueEnd) earn('crown');
-    if (g.over !== 'win' || g.o.mode || g.o.hpPct < 100) return;
-    earn('clear'); if (g.lives === g.lives0) earn('flawless');
+    if (room && !g.o.test) {
+      if (Object.keys(room.all).length >= 5) earn('fullBus');
+      if (room.isHost && bump('mttd-hosted') >= 5) earn('host5');
+    }
+    const won = g.over === 'win' && !g.o.mode && g.o.hpPct >= 100;
+    if (!g.o.test && !g.o.mode) { if (won) { if (bump('mttd-winstreak') >= 3) earn('streak3'); } else localStorage.setItem('mttd-winstreak', 0); }
+    if (!won) return;
+    earn('clear'); if (g.lives === g.lives0) earn('flawless'); if (!g.st.ups) earn('bare');
     earn(['', '', '', 'hell', 'nightmare', 'extreme'][g.o.diff]);
+    if (!g.o.test) {
+      let cl = []; try { cl = JSON.parse(localStorage.getItem('mttd-cleared')) || []; } catch (e) { }
+      if (!cl.includes(g.o.diff)) cl.push(g.o.diff); localStorage.setItem('mttd-cleared', JSON.stringify(cl));
+      if (T.DIFFS.every((_, i) => cl.includes(i))) earn('allClear');
+    }
   }
   // 모든 판 합친 처치·뽑기 (이번 판에서 아직 안 더한 만큼만)
   function addCum() {
@@ -698,7 +726,9 @@
     const add = (key, v) => { const n = +(localStorage.getItem(key) || 0) + v; localStorage.setItem(key, n); return n; };
     if (add('mttd-kills', g.st.kills - g.cumK) >= 30000) earn('slayer');
     if (add('mttd-draws', g.st.draws - g.cumD) >= 3000) earn('gacha');
-    g.cumK = g.st.kills; g.cumD = g.st.draws;
+    if (add('mttd-sells', g.st.sells - g.cumS) >= 1000) earn('seller');
+    if (g.night && add('mttd-moonboss', g.st.boss - g.cumB) >= 10) earn('moonHunter');
+    g.cumK = g.st.kills; g.cumD = g.st.draws; g.cumS = g.st.sells; g.cumB = g.st.boss;
   }
 
   // 무한 모드 최고 기록 (난이도별)
@@ -712,8 +742,8 @@
   function renderBest() {
     const b = bests(), ks = Object.keys(b).filter(k => T.DIFFS[k]), my = myTitles();
     $('bestLine').innerHTML = (ks.length ? '무한 모드 최고 기록 · ' + ks.map(k => `${T.DIFFS[k].n} ${b[k]}스테이지`).join(' · ') : '')
-      + `<div class="titles">내 칭호 <b>${my.length}/${Object.keys(TITLES).length}</b> ${Object.keys(TITLES).map(k => my.includes(k)
-        ? `<span title="${TITLES[k][2]}">${TITLES[k][0]} ${TITLES[k][1]}</span>` : `<span class="locked" title="얻는 법: ${TITLES[k][2]}">🔒 ${TITLES[k][1]}</span>`).join(' ')}</div>`;
+      + `<div class="titles">내 칭호 <b class="nm${NM_TIER(my.length)}">${my.length}/${Object.keys(TITLES).length}</b> <span class="muted">· 딴 칭호를 누르면 대표 칭호(방에서 이름 앞에 표시)</span><br>${Object.keys(TITLES).map(k => my.includes(k)
+        ? `<span data-act="rep" data-k="${k}" class="got${myRep() === k ? ' rep' : ''}" title="${TITLES[k][2]}">${TITLES[k][0]} ${TITLES[k][1]}</span>` : `<span class="locked" title="얻는 법: ${TITLES[k][2]}">🔒 ${TITLES[k][1]}</span>`).join(' ')}</div>`;
   }
   renderBest();
 
@@ -748,6 +778,7 @@
     if (a === 'solo') return start(false);
     if (a === 'testmode') return start(true);
     if (a === 'create' || a === 'join') return netGo(a);
+    if (a === 'rep') { localStorage.setItem('mttd-rep', myRep() === d.k ? '' : d.k); renderBest(); if (room) room.presence({ rp: myRep() }); return; }
     if (a === 'chip') {
       $(d.px + '-' + d.k).value = d.v; syncChips(d.px);
       if (d.px === 'l' && room && room.isHost) room.presence({ opt: cleanOpt(readOpt('l')) });
