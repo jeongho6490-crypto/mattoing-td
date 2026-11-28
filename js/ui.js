@@ -16,8 +16,10 @@
   const uimg = (j, G) => urls[j + '_' + G] || (urls[j + '_' + G] = ART.unit(j, G).toDataURL());
   const mimg = id => urls['m' + id] || (urls['m' + id] = ART.mon(id).toDataURL());
   const setH = (el, h) => { if (el._h !== h) { el._h = h; el.innerHTML = h; } };
-  const SLOT_AT = {};
-  T.SLOTS.forEach(([x, y], i) => { SLOT_AT[Math.floor(x / M.CW) + ',' + Math.floor(y / M.CH)] = i; });
+  let SLOT_AT = {};
+  const slotIndex = () => { SLOT_AT = {}; T.SLOTS.forEach(([x, y], i) => { SLOT_AT[Math.floor(x / M.CW) + ',' + Math.floor(y / M.CH)] = i; }); };
+  slotIndex();
+  const setMap = id => { if (T.mapId !== id) { T.useMap(id); slotIndex(); } };
 
   let star = null, starT = 0, cardsSeen = 0; // 밤 별똥별 (화면 시간), 마지막으로 띄운 카드 번호
   let mouse = null, moonRed = 0; const TORCH_R = 150; // 밤 마우스 불빛, 붉은 달 정도(0~1)
@@ -46,10 +48,10 @@
   const opts = (arr, cur) => arr.map((v, i) => `<option value="${v[0]}"${v[0] === cur ? ' selected' : ''}>${v[1]}</option>`).join('');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // 설정 입력칸: 처음 화면(o-)과 대기실(l-)이 같은 걸 씀
-  const OPTF = [['speed', '속도'], ['diff', '난이도'], ['mode', '모드'], ['gold0', '시작 골드', 0, 9999, 600], ['goldStage', '스테이지당 골드', 0, 9999, 200], ['wait', '웨이브 대기(초)', 1, 120, 10], ['hpPct', '몬스터 체력(%)', 10, 1000, 100]];
+  const OPTF = [['map', '맵'], ['speed', '속도'], ['diff', '난이도'], ['mode', '모드'], ['gold0', '시작 골드', 0, 9999, 600], ['goldStage', '스테이지당 골드', 0, 9999, 200], ['wait', '웨이브 대기(초)', 1, 120, 10], ['hpPct', '몬스터 체력(%)', 10, 1000, 100]];
   // 칩으로 고르고, 골드·대기·체력은 직접 입력도 됨. 값은 각 항목의 input(#px-k)에 들어 있음
   const PRESET = {
-    speed: T.SPEEDS.map(s => [s, 'x' + s]), diff: T.DIFFS.map((d, i) => [i, d.n, `체력 ×${d.m} · 속도 ×${d.spd} · ${d.st}스테이지`]),
+    map: TDMAPS.map((m, i) => [i, m.n, m.d]), speed: T.SPEEDS.map(s => [s, 'x' + s]), diff: T.DIFFS.map((d, i) => [i, d.n, `체력 ×${d.m} · 속도 ×${d.spd} · ${d.st}스테이지`]),
     mode: [[0, '일반'], [1, '무한', '목숨 99로 시작해 0이 될 때까지 계속. 60스테이지 이후에도 몬스터가 계속 강해져요']],
     gold0: [300, 600, 1000, 2000], goldStage: [100, 200, 300, 500], wait: [5, 10, 15, 30, 60], hpPct: [50, 100, 150, 200, 300],
   };
@@ -68,7 +70,7 @@
   };
   function cleanOpt(o) { // 다른 사람(방장)이 보낸 값도 여기서 검사
     const n = (v, a, b, d) => { v = Math.round(+v); return Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d; };
-    return { speed: T.SPEEDS.includes(+o.speed) ? +o.speed : 2, diff: n(o.diff, 0, T.DIFFS.length - 1, 1), mode: +o.mode === 1 ? 1 : 0, gold0: n(o.gold0, 0, 9999, 600), goldStage: n(o.goldStage, 0, 9999, 200), wait: n(o.wait, 1, 120, 10), hpPct: n(o.hpPct, 10, 1000, 100) };
+    return { map: n(o.map, 0, TDMAPS.length - 1, 0), speed: T.SPEEDS.includes(+o.speed) ? +o.speed : 2, diff: n(o.diff, 0, T.DIFFS.length - 1, 1), mode: +o.mode === 1 ? 1 : 0, gold0: n(o.gold0, 0, 9999, 600), goldStage: n(o.goldStage, 0, 9999, 200), wait: n(o.wait, 1, 120, 10), hpPct: n(o.hpPct, 10, 1000, 100) };
   }
   $('oSetup').insertAdjacentHTML('beforeend', optFields('o'));
   $('lbSetup').innerHTML = optFields('l');
@@ -89,6 +91,7 @@
     '<b>유니크·레전더리</b> 또잉이는 직업마다 전용 능력이 생겨요. 사거리가 늘고 공격 방식이 강해져요.',
     '<b>특수보스</b>는 원할 때 불러서 잡으면 골드를 줘요. 놓쳐도 목숨은 안 깎여요.',
     '<b>🃏 웨이브 카드</b>: 보스 스테이지를 넘길 때마다 카드 3장 중 1장을 골라요. 일반·<span style="color:#8fc0ff">희귀</span>·<span style="color:#ffd34d">전설</span>·<span style="color:#d0a8ff">도박</span>(위험+보상) 등급이 있고, 보석 10으로 다시 뽑을 수 있어요(판당 3번). 같은 직업 카드 3장이면 세트 효과! 단체전에서는 관전 화면 아래 이모지로 <b>응원</b>을 보낼 수 있어요.',
+    '<b>맵</b>은 3가지예요: 숲속 정원(기본), 지그재그 계곡(길 짧음·칸 많음), 등불 마을(칸 적음·등불 칸 늘 사거리 +10%). 판마다 <b>✨ 축복 칸</b> 3곳(공격력 +20%)이 생기고, 7스테이지마다 <b>🏪 떠돌이 상인</b>이 와서 골드로 물건을 팔아요(입구 옆 상인을 누르거나 위쪽 버튼).',
     '<b>보스 기술</b>: 보스마다 기술이 있어요(분열·소환·순간이동·흡혈·돌 껍질·블루스크린). 오른쪽 몬스터 정보에서 미리 확인하세요. <b>날씨</b>는 10스테이지마다 바뀌어요: 🌧️ 비 · 🌫️ 안개 · 🌬️ 바람 · ⛈️ 뇌우 · 🌨️ 눈(겨울).',
     '사거리가 짧은 또잉이는 길 가까운 칸에, 긴 또잉이는 가운데 칸에 두면 좋아요.',
     '<b>밤(밤 10시~아침 6시)</b>에는 밤 맵이 돼요. 🏮 등불 근처 칸은 사거리 +10%, 🌕 보스는 체력 +25% 대신 선택시민 2번, 🦉 반딧불 유령(등불이나 마우스 불빛 근처에서만 잘 보임)은 보석 +10, ⭐ 별똥별을 누르면 보석 +5 (한 판에 5개면 소원!). 밤 12시 정각엔 무언가 나타나요…',
@@ -130,7 +133,8 @@
   function start(test, opt, seat) {
     HAudio.init();
     localStorage.setItem('mttd-nick', $('oNick').value.trim());
-    g = T.create(Object.assign(cleanOpt(opt || readOpt('o')), { test, seat: seat ? Math.max(1, Math.min(10, seat | 0)) : 0, night: ART.NIGHT, xmas: ART.XMAS, winter: ART.WINTER, wseed: opt && Number.isFinite(+opt.wseed) ? +opt.wseed >>> 0 : undefined }));
+    const co = cleanOpt(opt || readOpt('o')); setMap(co.map);
+    g = T.create(Object.assign(co, { test, seat: seat ? Math.max(1, Math.min(10, seat | 0)) : 0, night: ART.NIGHT, xmas: ART.XMAS, winter: ART.WINTER, wseed: opt && Number.isFinite(+opt.wseed) ? +opt.wseed >>> 0 : undefined }));
     g.pets = pets; g.cumK = g.cumD = g.cumS = g.cumB = 0; star = null; starT = 20 + Math.random() * 40;
     earn('newbie'); if (ART.NIGHT) earn('night'); if (ART.WINTER) earn('snowman');
     if (ART.XMAS) { earn('xmas'); setTimeout(() => toast('🎄 메리 크리스마스! 오늘은 선물상자 몬스터가 자주 나와요'), 600); }
@@ -210,6 +214,7 @@
   function renderLobby() {
     const me = myP(), host = room.isHost, H = hostP();
     if (!host && H && H.opt) writeOpt('l', H.opt, true);
+    if (H && H.opt && H.ph === 'play') setMap(cleanOpt(H.opt).map); // 진행 중인 판 관전은 그 맵으로
     $('lbSetNote').textContent = host ? '방장만 바꿀 수 있어요' : '방장이 정해요';
     const ps = Object.entries(room.all).sort((a, b) => ttl(b[1]).length - ttl(a[1]).length || !!b[1].h - !!a[1].h);
     $('lbCount').textContent = ps.length + '/' + MTTD_ROOM.MAX;
@@ -350,7 +355,7 @@
     for (const e of g.ev) {
       switch (e.t) {
         case 'atk': HAudio.atk(e.j); addFx(e); bounce[e.i] = now; break;
-        case 'kill': if (fx.length < 600) fx.push({ k: 'pop', x: e.x, y: e.y, r: e.boss ? 60 : 26, c: '#fff', life: 0.3, t: 0 }); HAudio.sys('kill'); break;
+        case 'kill': dexKill(e); if (fx.length < 600) fx.push({ k: 'pop', x: e.x, y: e.y, r: e.boss ? 60 : 26, c: '#fff', life: 0.3, t: 0 }); HAudio.sys('kill'); break;
         case 'leak': HAudio.leak(e.boss); flash = e.boss ? 0.6 : 0.25; break;
         case 'toast': toast(e.msg); break;
         case 'draw': HAudio.sys('draw'); slotFx(e.i, '#ffffff'); break;
@@ -369,6 +374,8 @@
         case 'weather': HAudio.sys('wave'); break;
         case 'card': HAudio.sys(e.r === 'l' ? 'win' : e.r === 'x' ? 'boss' : 'mission'); break;
         case 'cardSet': HAudio.sys('win'); flash = 0.4; flashCol = '255,211,77'; break;
+        case 'merchant': HAudio.sys('mission'); break;
+        case 'merchantLeave': if (modalKind === 'shop') closeModal(); break;
         case 'jackpot': earn('jackpot'); HAudio.sys('win'); flash = 0.7; flashCol = '255,215,80'; break;
         case 'rainbow': earn('rainbow'); HAudio.sys('win'); flash = 0.7; flashCol = '255,150,230'; slotFx(e.i, '#ff9ee8'); break;
         case 'fake': earn('fakeHunter'); HAudio.sys('golden'); if (fx.length < 600) fx.push({ k: 'pop', x: e.x, y: e.y, r: 70, c: '#ff8fb1', life: 0.6, t: 0 }); break;
@@ -441,7 +448,13 @@
       c.fillStyle = `rgba(${mix(200, 140)},${mix(190, 30)},${mix(150, 30)},.45)`; for (const [ox, oy, r] of [[-9, -6, 6], [8, 7, 4.5], [10, -10, 3]]) { c.beginPath(); c.arc(mx + ox * R / 30, my + oy * R / 30, r * R / 30, 0, 7); c.fill(); }
       if (moonRed > 0.05) { c.fillStyle = `rgba(120,0,20,${moonRed * 0.12})`; c.fillRect(0, 0, T.W, T.H); } // 붉은 달빛
     }
-    if (g.night) for (let i = 0; i < T.NS; i++) if (T.LIT[i]) { // 🏮 등불 칸: 따뜻한 빛
+    for (const i of g.bless) { // ✨ 축복 칸: 금빛 테두리가 반짝
+      const [x, y, w, h] = T.SLOTS[i], a = 0.45 + Math.sin(t * 3 + i) * 0.25;
+      c.fillStyle = `rgba(255,230,120,${a * 0.35})`; c.strokeStyle = `rgba(255,220,90,${a + 0.2})`; c.lineWidth = 3;
+      c.beginPath(); c.roundRect(x - w / 2 + 6, y - h / 2 + 6, w - 12, h - 12, 12); c.fill(); c.stroke();
+      c.fillStyle = '#fff6b0'; c.font = '14px sans-serif'; c.fillText('✨', x + w / 2 - 24, y - h / 2 + 22);
+    }
+    if (g.night || M.lit) for (let i = 0; i < T.NS; i++) if (T.LIT[i]) { // 🏮 등불 칸: 따뜻한 빛
       const [x, y, w, h] = T.SLOTS[i]; c.fillStyle = `rgba(255,190,100,${0.12 + Math.sin(t * 2 + i) * 0.03})`;
       c.beginPath(); c.roundRect(x - w / 2 + 5, y - h / 2 + 5, w - 10, h - 10, 12); c.fill();
     }
@@ -578,6 +591,11 @@
     }
     drawWeather(c, t);
     drawMascot(c, t);
+    if (g.shop) { // 🏪 입구 옆 상인 또잉이 (누르면 가게)
+      const [sx, sy] = shopPos(), b = Math.abs(Math.sin(t * 3)) * 4;
+      glow(sx, sy, 46, 'rgba(255,211,77,.5)'); c.drawImage(ART.unit(6, 1), sx - 30, sy - 34 - b, 60, 60);
+      c.font = '22px sans-serif'; c.textAlign = 'center'; c.fillText('🏪', sx, sy - 40 - b); c.textAlign = 'start';
+    }
     if (ART.WINTER || T.weather(g) === 'snow') { // 겨울·눈 날씨: 내리는 눈 (시간으로만 계산, 상태 없음)
       c.fillStyle = 'rgba(255,255,255,.85)';
       for (let k = 0; k < 90; k++) {
@@ -631,6 +649,7 @@
     return MPATH[0];
   }
   let mascPet = 0;
+  const shopPos = () => [M.PATH[0][0] + 120, 44];
   function drawMascot(c, t) {
     const [x, y, dir] = mascPos(t), pp = mascPet ? (t * 1000 - mascPet) / 600 : 1, pet = pp < 1 ? Math.sin(pp * Math.PI) : 0;
     const hop = Math.abs(Math.sin(t * 6)) * 6 + pet * 26;
@@ -681,10 +700,13 @@
       <span style="color:var(--gold)"><span class="k">골드</span>${fmt(g.gold)}</span>
       <span style="color:var(--gem)"><span class="k">보석</span>💎 ${fmt(g.gems)}</span>
       <span><span class="k">클리어</span>+${g.o.goldStage}</span>
-      <span><span class="k">난이도</span>${T.DIFFS[g.o.diff].n}${g.o.mode ? ' · 무한' : ''}</span>
+      <span><span class="k">난이도</span>${T.DIFFS[g.o.diff].n}${g.o.mode ? ' · 무한' : ''} · ${M.n}</span>
+      ${g.potT > 0 ? `<span style="color:#ff9bd0"><span class="k">물약</span>🧪 ${Math.ceil(g.potT)}초</span>` : ''}
       ${(w => `<span title="${esc(T.WEATHER[w].d)}"><span class="k">날씨</span>${T.WEATHER[w].i} ${T.WEATHER[w].n}${w === 'wind' ? ` <small>${T.gust(g) >= 0 ? '+' : ''}${Math.round(T.gust(g) * 100)}%</small>` : ''}</span>`)(T.weather(g))}
       ${g.o.seat ? `<span><span class="k">자리</span>${g.o.seat}번 ${T.JOBS[T.seatJob(g.o.seat)].n}</span>` : ''}`);
     $('bCards').classList.toggle('hidden', !g.cards);
+    $('bShop').classList.toggle('hidden', !g.shop);
+    dexScan();
     $('drawCost').textContent = T.drawCost(g) + '골드';
     { // 🃏 내 카드: 받은 카드 + 남은 효과 + 세트 진행
       const B = g.buff, sets = T.JOBS.map((J, j) => [j, g.cardLog.filter(c => T.CARDS[c.k].job && c.j === j).length]).filter(([, n]) => n);
@@ -721,7 +743,7 @@
       setH($('selPanel'), `<img src="${uimg(u.j, u.g)}" alt="">
         <div class="info"><div class="name" style="color:${T.GRADES[u.g].c}">${gName(u.j, u.g)}${u.shiny ? ' <span style="color:#fff6a8">✨ 반짝</span>' : ''}</div>
         <div class="stats"><span>공격력 <b>${fmt(s.dmg)}</b></span><span>공속 <b>${s.rate.toFixed(2)}</b>/초</span><span>사거리 <b>${s.r >= 2000 ? '맵 전체' : Math.round(s.r)}</b></span></div>
-        <div class="muted">${extra(u, s)}${g.night && T.LIT[sel] ? ' · 🏮 등불 사거리 +10%' : ''}</div>
+        <div class="muted">${extra(u, s)}${(g.night || M.lit) && T.LIT[sel] ? ' · 🏮 등불 사거리 +10%' : ''}${g.bless.includes(sel) ? ' · ✨ 축복 칸 공격력 +20%' : ''}</div>
         <div class="muted">이번 스테이지 피해 ${fmt(u.dmg)} · 처치 ${u.kl}</div>
         <div class="btns"><button data-act="same" ${same ? '' : 'disabled'}>같은 합성 <kbd>D</kbd></button>
         <button data-act="rand" ${sameG ? '' : 'disabled'}>랜덤 합성 <kbd>A</kbd></button>
@@ -784,6 +806,13 @@
   // ---------- 모달 ----------
   function openModal(kind, html) { modalKind = kind; $('modalBox').innerHTML = html; $('modalBox').classList.toggle('wide', kind === 'watch'); $('modal').classList.remove('hidden'); }
   function closeModal() { modalKind = null; $('modal').classList.add('hidden'); }
+  function showShop() {
+    if (!g.shop) return closeModal();
+    openModal('shop', `<h2>🏪 떠돌이 상인 <span class="muted">다음 웨이브가 끝나면 떠나요 · 💰 ${fmt(g.gold)}</span></h2>
+      <div class="cards">${g.shop.items.map((it, n) => { const S = T.SHOP[it.k], can = !it.sold && g.gold >= S.p && (!S.ok || S.ok(g));
+        return `<button data-act="buy" data-n="${n}" ${can ? '' : 'disabled'}><span class="ci">${S.i}</span><span class="cn">${S.n}</span><span class="cd">${S.d}</span><b style="color:var(--gold)">${it.sold ? '판매 완료' : '💰 ' + fmt(S.p)}</b></button>`; }).join('')}</div>
+      <div class="row" style="margin-top:12px"><button data-act="close">닫기</button></div>`);
+  }
   function showCards() {
     if (!g.cards) return closeModal();
     openModal('cards', `<h2>🃏 웨이브 카드 <span class="muted">하나를 골라요</span></h2>
@@ -825,6 +854,7 @@
     allClear: ['🏆', '전 난이도 정복', '쉬움~익스트림 6개 난이도 모두 클리어'], bare: ['🧹', '맨주먹', '강화 없이 클리어'], gemHoard: ['💎', '보석 수집가', '보석 500개를 한 번에 들고 있기'],
     seller: ['💸', '판매왕', '모든 판 합쳐 1,000마리 판매'], streak3: ['🔁', '3연승', '3판 연속 클리어'], daily: ['📅', '개근상', '서로 다른 7일에 플레이'],
     xmas: ['🎄', '메리 또잉마스', '크리스마스(12/24~25)에 1판'], santa: ['🎅', '산타 도우미', '모든 판 합쳐 선물상자 몬스터 10개 열기 (크리스마스)'],
+    dexU: ['🧑‍🔬', '또잉이 박사', '도감의 또잉이 50칸 모두 채우기'], dexM: ['🔬', '몬스터 박사', '도감의 일반 몬스터 60종 모두 잡기'],
     fullBus: ['👥', '만원 버스', '5명 이상 단체전 1판 끝까지'], silver: ['🥈', '아깝다', '단체전 최종 순위 2등 3번'], host5: ['🎤', '방장님', '방을 만들어 단체전 5판 끝까지'],
   };
   const NM_TIER = n => n >= 35 ? 4 : n >= 25 ? 3 : n >= 15 ? 2 : n >= 5 ? 1 : 0; // 칭호 개수 → 이름 색 (동·은·금·무지개)
@@ -889,10 +919,47 @@
   function renderBest() {
     const b = bests(), ks = Object.keys(b).filter(k => T.DIFFS[k]), my = myTitles();
     $('bestLine').innerHTML = (ks.length ? '무한 모드 최고 기록 · ' + ks.map(k => `${T.DIFFS[k].n} ${b[k]}스테이지`).join(' · ') : '')
+      + `<div style="margin:6px 0"><button data-act="dex">📖 도감 · 또잉이 ${dexCount()[0]}/${dexCount()[1]} · 몬스터 ${dexCount()[2]}/${dexCount()[3]}</button></div>`
       + `<div class="titles">내 칭호 <b class="nm${NM_TIER(my.length)}">${my.length}/${Object.keys(TITLES).length}</b> <span class="muted">· 딴 칭호를 누르면 대표 칭호(방에서 이름 앞에 표시)</span><br>${Object.keys(TITLES).map(k => my.includes(k)
         ? `<span data-act="rep" data-k="${k}" class="got${myRep() === k ? ' rep' : ''}" title="${TITLES[k][2]}">${TITLES[k][0]} ${TITLES[k][1]}</span>` : `<span class="locked" title="얻는 법: ${TITLES[k][2]}">🔒 ${TITLES[k][1]}</span>`).join(' ')}</div>`;
   }
-  renderBest();
+
+  // 📖 도감: 만든 또잉이(직업×등급 + 히든)와 잡은 몬스터를 이 브라우저에 기록. 못 본 건 실루엣
+  let DEX; try { DEX = JSON.parse(localStorage.getItem('mttd-dex')) || {}; } catch (e) { DEX = {}; }
+  DEX.u = DEX.u || {}; DEX.m = DEX.m || {}; DEX.v = DEX.v || {};
+  let dexDirty = false;
+  const DEX_V = [['golden', '💰', '황금 몬스터'], ['fake', '👻', '가짜 또잉이'], ['ghost', '🦉', '반딧불 유령'], ['gift', '🎁', '선물상자']];
+  const dexUKeys = () => T.JOBS.flatMap((_, j) => [0, 1, 2, 3, 4, 5].map(G => j + '_' + G)).concat(['h_6', 'h_7']);
+  const dexMKeys = () => T.MONS.slice(1).map(m => m.id);
+  const dexCount = () => [dexUKeys().filter(k => DEX.u[k]).length, dexUKeys().length, dexMKeys().filter(k => DEX.m[k]).length + DEX_V.filter(([k]) => DEX.v[k]).length, dexMKeys().length + DEX_V.length];
+  function dexSave() {
+    if (!dexDirty) return; dexDirty = false; localStorage.setItem('mttd-dex', JSON.stringify(DEX));
+    if (dexUKeys().every(k => DEX.u[k])) earn('dexU');
+    if (T.MONS.slice(1, 61).every(m => DEX.m[m.id])) earn('dexM');
+  }
+  function dexScan() {
+    if (!g || g.o.test) return;
+    for (const u of g.slots) if (u) { const k = u.g >= 6 ? 'h_' + u.g : u.j + '_' + u.g; if (!DEX.u[k]) { DEX.u[k] = 1; dexDirty = true; } }
+    dexSave();
+  }
+  function dexKill(e) {
+    if (!g || g.o.test) return;
+    if (e.v) { if (!DEX.v[e.v]) { DEX.v[e.v] = 1; dexDirty = true; } } else if (e.mon && !DEX.m[e.mon]) { DEX.m[e.mon] = 1; dexDirty = true; }
+  }
+  function showDex(tab) {
+    const [u, un, m, mn] = dexCount(), sil = 'style="filter:brightness(0) opacity(.35)"';
+    const body = tab === 'u'
+      ? `<table class="dex"><tr><th></th>${T.GRADES.slice(0, 6).map(G => `<th style="color:${G.c}">${G.n}</th>`).join('')}</tr>${T.JOBS.map((J, j) => `<tr><td style="color:${ART.JOB_COL[j]}">${J.n}</td>${[0, 1, 2, 3, 4, 5].map(G => `<td><img src="${uimg(j, G)}" ${DEX.u[j + '_' + G] ? `title="${T.GRADES[G].n} ${J.n}"` : sil + ' title="???"'}></td>`).join('')}</tr>`).join('')}</table>
+        <div class="dexrow">${[6, 7].map(G => `<span><img src="${uimg(0, G)}" ${DEX.u['h_' + G] ? '' : sil}> ${DEX.u['h_' + G] ? gName(0, G) : '???'}</span>`).join('')}</div>`
+      : `<div class="dexgrid">${T.MONS.slice(1).map(mo => `<span title="${DEX.m[mo.id] ? esc(mo.name) : '???'}"><img src="${mimg(mo.id)}" ${DEX.m[mo.id] ? '' : sil}><small>${DEX.m[mo.id] ? esc(mo.name) : '???'}</small></span>`).join('')}
+        ${DEX_V.map(([k, i, n]) => `<span><b style="font-size:40px;${DEX.v[k] ? '' : 'filter:grayscale(1) opacity(.35)'}">${i}</b><small>${DEX.v[k] ? n : '???'}</small></span>`).join('')}</div>`;
+    openModal('dex', `<h2>📖 도감</h2>
+      <div class="tabs"><button data-act="dex" data-tab="u" class="${tab === 'u' ? 'cur' : ''}">또잉이 ${u}/${un}</button><button data-act="dex" data-tab="m" class="${tab === 'm' ? 'cur' : ''}">몬스터 ${m}/${mn}</button></div>
+      <div class="dexbody">${body}</div><p class="muted">이 브라우저에 저장돼요 · 테스트 모드는 기록 안 됨</p>
+      <div class="row" style="margin-top:10px"><button data-act="close">닫기</button></div>`);
+  }
+
+  renderBest(); // 도감 정의 뒤에 (시작 화면 칭호·도감 줄)
 
   function showDps() {
     const tot = g.dps.reduce((a, d) => a + d.dmg, 0) || 1;
@@ -926,6 +993,7 @@
     if (a === 'solo') return start(false);
     if (a === 'testmode') return start(true);
     if (a === 'create' || a === 'join') return netGo(a);
+    if (a === 'dex') return showDex(d.tab || 'u');
     if (a === 'rep') { localStorage.setItem('mttd-rep', myRep() === d.k ? '' : d.k); renderBest(); if (room) room.presence({ rp: myRep() }); return; }
     if (a === 'chip') {
       $(d.px + '-' + d.k).value = d.v; syncChips(d.px);
@@ -970,6 +1038,8 @@
       case 'sp': T.summonSpecial(g, +d.k); break;
       case 'pick': if (T.pick(g, +d.j)) showPicks(); break;
       case 'cards': showCards(); break;
+      case 'shop': showShop(); break;
+      case 'buy': if (T.buy(g, +d.n)) { HAudio.sys('golden'); showShop(); } break;
       case 'reroll': if (T.rerollCards(g)) { HAudio.sys('draw'); cardsSeen = g.cardsN; showCards(); } break;
       case 'shot': saveShot(); return;
       case 'card': if (T.chooseCard(g, +d.n)) { HAudio.sys('mission'); g.picks.length ? showPicks() : closeModal(); } break;
@@ -1040,6 +1110,7 @@
     if (!g) return;
     HAudio.init();
     const [x, y] = pt(e), i = slotAt(x, y);
+    if (!spect && g.shop) { const [sx, sy] = shopPos(); if (Math.hypot(x - sx, y - sy) < 45) { showShop(); return; } }
     if (!spect) { const [mx, my] = mascPos(performance.now() / 1000); if (Math.hypot(x - mx, y - my) < 40) {
       mascPet = performance.now(); HAudio.sys('pet'); if (bump('mttd-pets') >= 30) earn('pet'); return;
     } }

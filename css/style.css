@@ -123,6 +123,11 @@ table.hold td.jn{text-align:left;color:var(--fg)}
 .mycards .rr{background:rgba(74,144,240,.25)}.mycards .rl{background:rgba(255,211,77,.3)}.mycards .rx{background:rgba(164,92,255,.3)}
 .cards .ci{font-size:40px}.cards .cn{font-size:18px;color:#ffd6e4}.cards .cd{font-size:13px;color:#c9c3e6}
 .cheer{display:flex;gap:6px;margin-top:6px}.cheer button{flex:1;font-size:20px;padding:4px 0}
+.dex{border-collapse:collapse;margin:8px auto}.dex td,.dex th{padding:2px;text-align:center;font-size:13px}.dex img{width:58px;height:58px}
+.dexrow{display:flex;gap:16px;justify-content:center;margin-top:6px}.dexrow img{width:64px;height:64px;vertical-align:middle}
+.dexgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px;max-height:56vh;overflow:auto}
+.dexgrid span{display:flex;flex-direction:column;align-items:center;font-size:11px;text-align:center}.dexgrid img{width:60px;height:60px}
+.dexbody{max-height:60vh;overflow:auto}
 .picks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .picks button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px}
 .picks img{width:84px;height:84px}

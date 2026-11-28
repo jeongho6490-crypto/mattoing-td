@@ -282,4 +282,27 @@ for (const [diff, seed] of [[0, 1], [1, 2], [3, 3]]) {
   for (let n = 0; n < 30 * 41; n++) TD.step(g, TD.STEP);
   assert(g.gold - gold >= 60 && g.ev.some(e => e.t === 'mascot'), '마스코트 골드');
 }
+// 맵 3종: 칸 수·길 길이, 봇이 쉬움에서 10스테이지 이상, 축복 칸 3곳, 상인
+{
+  for (const id of [1, 2]) {
+    TD.useMap(id);
+    assert(TD.mapId === id && TD.NS > 60 && TD.L > 3000 && TD.ORDER.length === TD.NS && TD.LIT.length === TD.NS, '맵 ' + id);
+    const g = play(0, 100 + id);
+    console.log(`맵 ${ctx.window.TDMAPS[id].n}: 칸 ${TD.NS} · 길 ${Math.round(TD.L)} · 등불 칸 ${TD.LIT.filter(Boolean).length} · 봇 쉬움 ${g.over} ${g.stage}스테이지`);
+    assert(g.stage >= 10, '맵 ' + id + ' 너무 어려움');
+  }
+  TD.useMap(2); const lit = TD.LIT.indexOf(true), d = TD.create({ seed: 5 });
+  assert(TD.ustat(d, { j: 1, g: 0 }, lit).r > TD.ustat(d, { j: 1, g: 0 }).r * 1.09, '등불 마을은 낮에도 등불');
+  TD.useMap(0); assert(TD.NS === 93, '원래 맵으로');
+  const a = TD.create({ seed: 1, wseed: 9 }), b = TD.create({ seed: 2, wseed: 9 });
+  assert(a.bless.length === 3 && new Set(a.bless).size === 3 && a.bless.join() === b.bless.join(), '축복 칸');
+  assert(TD.ustat(a, { j: 0, g: 0 }, a.bless[0]).dmg > TD.ustat(a, { j: 0, g: 0 }, TD.ORDER.find(i => !a.bless.includes(i))).dmg * 1.19, '축복 +20%');
+  const s = TD.create({ seed: 3 }); s.stage = 7; s.phase = 'wave'; s.cur = TD.stageOf(s, 7); s.toSpawn = 0; TD.step(s, TD.STEP);
+  assert(s.shop && s.shop.items.length === 3, '상인 옴');
+  s.gold = 5000; const n0 = s.gold; const k = s.shop.items.findIndex(it => !TD.SHOP[it.k].ok || TD.SHOP[it.k].ok(s));
+  assert(TD.buy(s, k) && s.gold === n0 - TD.SHOP[s.shop.items[k].k].p && !TD.buy(s, k), '상인 구입 1번');
+  TD.test.startNow(s); TD.step(s, TD.STEP); assert(s.shop, '다음 웨이브 동안은 있음');
+  s.en = []; s.toSpawn = 0; TD.step(s, TD.STEP); TD.test.startNow(s); TD.step(s, TD.STEP); assert(!s.shop, '그다음 웨이브엔 떠남');
+  const p = TD.create({ seed: 4 }); p.potT = 30; assert(Math.abs(TD.ustat(p, { j: 0, g: 0 }).dmg / TD.ustat(TD.create({ seed: 4 }), { j: 0, g: 0 }).dmg - 1.3) < 1e-9, '힘의 물약');
+}
 console.log('OK');

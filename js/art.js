@@ -715,7 +715,7 @@
   const WINTER = /[?&]winter=1/.test(location.search) || (!/[?&]winter=0/.test(location.search) && [11, 0, 1].includes(new Date().getMonth()));
   const NIGHT = /[?&]night=1/.test(location.search) || (!/[?&]day=1/.test(location.search) && (new Date().getHours() >= 22 || new Date().getHours() < 6));
   function map() {
-    if (cache.map) return cache.map;
+    if (cache.map && cache.mapId === M.id) return cache.map; // 맵마다 다시 그림
     const cv = mk(M.W, M.H), c = cv.getContext('2d'), { CW, CH, W, H } = M, R = rnd(20261128);
     const FX = CW, FY = CH, FW = CW * 15, FH = CH * 11, PW = CW * 0.84;
     c.lineJoin = c.lineCap = 'round';
@@ -756,7 +756,8 @@
       c.fillStyle = '#4ea24a'; c.beginPath(); c.arc(x - 5, y - 5, r * 0.45, 0, 7); c.fill();
       if (R() < 0.18) flower(c, x + (R() - 0.5) * r, y + (R() - 0.5) * r, FC[Math.floor(R() * FC.length)], 0.8);
     };
-    for (let x = FX; x <= FX + FW; x += 24) { if (x > CW * 0.8 && x < CW * 2.2) continue; hedge(x, FY - 4); hedge(x, FY + FH + 4); }
+    const GX = M.PATH[0][0];
+    for (let x = FX; x <= FX + FW; x += 24) { if (Math.abs(x - GX) < CW * 0.7) continue; hedge(x, FY - 4); hedge(x, FY + FH + 4); }
     for (let y = FY; y <= FY + FH; y += 24) { hedge(FX - 4, y); hedge(FX + FW + 4, y); }
 
     // 5) 흙길: 그림자 → 돌 연석 → 흙(질감은 길 안에만)
@@ -791,6 +792,14 @@
       }
     });
 
+    // 5-1) 연못 (등불 마을): 칸마다 물 + 연잎
+    for (const [cx, cy, k] of M.DECO || []) if (k === 'P') {
+      const x = cx * CW, y = cy * CH; c.beginPath(); c.roundRect(x + 3, y + 3, CW - 6, CH - 6, 18);
+      const gw = c.createLinearGradient(0, y, 0, y + CH); gw.addColorStop(0, '#5fb8e8'); gw.addColorStop(1, '#2f7fb8'); c.fillStyle = gw; c.fill();
+      c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 2; c.beginPath(); c.ellipse(x + CW * 0.35, y + CH * 0.4, 14, 4, 0, 0, 7); c.stroke();
+      if (R() < 0.6) { c.fillStyle = '#4fa84a'; c.beginPath(); c.arc(x + CW * 0.65, y + CH * 0.65, 9, 0.3, Math.PI * 2 - 0.3); c.lineTo(x + CW * 0.65, y + CH * 0.65); c.fill(); }
+      if (R() < 0.3) flower(c, x + CW * 0.3, y + CH * 0.7, '#ffb3d1', 0.8);
+    }
     // 6) 출구: 가운데 돌 제단 (파란 빛은 화면에서 따로 그림)
     { const [ex, ey] = M.EXIT;
       c.beginPath(); c.arc(ex, ey, 40, 0, 7); c.fillStyle = '#8b8f9c'; c.fill(); c.strokeStyle = '#4b4f5c'; c.lineWidth = 3; c.stroke();
@@ -801,7 +810,7 @@
 
     // 7) 숲 테두리: 나무·바위·버섯 (입구 자리는 비움)
     const inField = (x, y) => x > FX - 10 && x < FX + FW + 10 && y > FY - 10 && y < FY + FH + 10;
-    const nearGate = (x, y) => x > CW * 0.6 && x < CW * 2.4 && y < CH * 1.1;
+    const nearGate = (x, y) => Math.abs(x - GX) < CW * 0.9 && y < CH * 1.1;
     const spots2 = [];
     for (let i = 0; i < 400; i++) { const x = R() * W, y = R() * H; if (!inField(x, y) && !nearGate(x, y)) spots2.push([x, y]); }
     spots2.sort((a, b) => a[1] - b[1]);
@@ -833,7 +842,7 @@
       for (let i = 0; i < 70; i++) { const x = R() * W, y = R() * H, g = c.createRadialGradient(x, y, 0, x, y, 7); g.addColorStop(0, 'rgba(220,255,140,.9)'); g.addColorStop(1, 'rgba(220,255,140,0)'); c.fillStyle = g; c.fillRect(x - 7, y - 7, 14, 14); }
       c.globalCompositeOperation = 'source-over';
     }
-    cache.map = cv;
+    cache.map = cv; cache.mapId = M.id;
     return cv;
   }
 
