@@ -19,7 +19,7 @@
   const SLOT_AT = {};
   T.SLOTS.forEach(([x, y], i) => { SLOT_AT[Math.floor(x / M.CW) + ',' + Math.floor(y / M.CH)] = i; });
 
-  let star = null, starT = 0; // 밤 별똥별 (화면 시간)
+  let star = null, starT = 0, cardsSeen = 0; // 밤 별똥별 (화면 시간), 마지막으로 띄운 카드 번호
   let mouse = null, moonRed = 0; const TORCH_R = 150; // 밤 마우스 불빛, 붉은 달 정도(0~1)
   const FORCE_SLEEPY = /[?&]sleepy=1/.test(location.search); // 확인용 (이때는 모닝콜 횟수 안 셈)
   // 새벽 2~5시 밤 맵: 4초마다 9칸에 1칸꼴로 또잉이가 졸아요. 깨운 칸은 그 4초 동안 깨어 있음
@@ -88,6 +88,7 @@
     '<b>직업 강화</b>: 보석으로 직업마다 공격력과 고유 능력을 올려요. 그 직업 전체(앞으로 뽑을 것 포함)에 적용되고 되돌릴 수 없어요.',
     '<b>유니크·레전더리</b> 또잉이는 직업마다 전용 능력이 생겨요. 사거리가 늘고 공격 방식이 강해져요.',
     '<b>특수보스</b>는 원할 때 불러서 잡으면 골드를 줘요. 놓쳐도 목숨은 안 깎여요.',
+    '<b>🃏 웨이브 카드</b>: 보스 스테이지를 넘길 때마다 카드 3장 중 1장을 골라요 (공격력·사거리·목숨·골드 등). 단체전에서는 관전 화면 아래 이모지로 <b>응원</b>을 보낼 수 있어요.',
     '사거리가 짧은 또잉이는 길 가까운 칸에, 긴 또잉이는 가운데 칸에 두면 좋아요.',
     '<b>밤(밤 10시~아침 6시)</b>에는 밤 맵이 돼요. 🏮 등불 근처 칸은 사거리 +10%, 🌕 보스는 체력 +25% 대신 선택시민 2번, 🦉 반딧불 유령(등불이나 마우스 불빛 근처에서만 잘 보임)은 보석 +10, ⭐ 별똥별을 누르면 보석 +5 (한 판에 5개면 소원!). 밤 12시 정각엔 무언가 나타나요…',
     '<b>조작</b>: 클릭 = 선택, 끌기 = 자리 바꾸기 · <kbd>Q</kbd> 뽑기 · <kbd>E</kbd> 10번 뽑기 · <kbd>D</kbd> 같은 합성 · <kbd>A</kbd> 랜덤 합성 · <kbd>W</kbd> 판매 · <kbd>S</kbd> 한꺼번에 합성 · <kbd>R</kbd> 자동 합성 · <kbd>P</kbd> 일시정지 · <kbd>Esc</kbd> 선택 해제',
@@ -128,9 +129,11 @@
   function start(test, opt, seat) {
     HAudio.init();
     localStorage.setItem('mttd-nick', $('oNick').value.trim());
-    g = T.create(Object.assign(cleanOpt(opt || readOpt('o')), { test, seat: seat ? Math.max(1, Math.min(10, seat | 0)) : 0, night: ART.NIGHT }));
+    g = T.create(Object.assign(cleanOpt(opt || readOpt('o')), { test, seat: seat ? Math.max(1, Math.min(10, seat | 0)) : 0, night: ART.NIGHT, xmas: ART.XMAS }));
     g.pets = pets; g.cumK = g.cumD = g.cumS = g.cumB = 0; star = null; starT = 20 + Math.random() * 40;
     earn('newbie'); if (ART.NIGHT) earn('night'); if (ART.WINTER) earn('snowman');
+    if (ART.XMAS) { earn('xmas'); setTimeout(() => toast('🎄 메리 크리스마스! 오늘은 선물상자 몬스터가 자주 나와요'), 600); }
+    cardsSeen = 0;
     if (!test) { // 개근상: 플레이한 날짜 (최근 30일치만 보관)
       let ds = []; try { ds = JSON.parse(localStorage.getItem('mttd-days')) || []; } catch (e) { }
       const today = new Date().toDateString(); if (!ds.includes(today)) ds = ds.concat(today).slice(-30);
@@ -219,7 +222,20 @@
     const R = ranked(), p = R.find(p => p.id !== room.me && p.u && p.ph === 'play') || R.find(p => p.id !== room.me && p.u) || R.find(p => p.u);
     return (watchId = p ? p.id : null);
   }
+  // 응원 받기: 누가 나에게(ch.to === 나) 새 번호(n)로 보냈으면 화면에 띄움 (받은 값은 검사)
+  const CHEERS = ['❤️', '👍', '😱', '🔥', '😂'];
+  let cheerN = 0, lastCheer = 0; const cheerSeen = {}, cheerFx = [];
+  $('rpCheer').innerHTML = CHEERS.map(e => `<button data-act="cheer" data-e="${e}" title="보고 있는 사람에게 응원">${e}</button>`).join('');
+  function checkCheers() {
+    for (const [id, p] of Object.entries(room.all)) {
+      const ch = p.ch; if (!ch || typeof ch !== 'object' || ch.to !== room.me || !CHEERS.includes(ch.e) || !Number.isFinite(+ch.n) || cheerSeen[id] === +ch.n) continue;
+      cheerSeen[id] = +ch.n; HAudio.sys('pet');
+      toast(`${String(p.n).slice(0, 8)}님이 ${ch.e} 응원을 보냈어요`);
+      if (cheerFx.length < 20) cheerFx.push({ e: ch.e, t0: performance.now(), x: 0.2 + Math.random() * 0.6 });
+    }
+  }
   function renderRoom() {
+    checkCheers();
     if (g && shown('scGame') && !$('roomPanel').classList.contains('hidden')) {
       setH($('rpRank'), rankHtml());
       drawBoard($('rpWatchCv'), room.all[watchTarget()]);
@@ -331,6 +347,7 @@
         case 'sell': case 'up': HAudio.sys(e.t); break;
         case 'clear': HAudio.sys('clear'); addCum(); if (g.o.mode) { if (g.stage >= 50) earn('inf50'); if (g.stage >= 100) earn('inf100'); if (g.stage >= 150) earn('inf150'); } break;
         case 'ghost': HAudio.sys('golden'); if (fx.length < 600) fx.push({ k: 'pop', x: e.x, y: e.y, r: 60, c: '#d6ff8c', life: 0.6, t: 0 }); break;
+        case 'gift': HAudio.sys('golden'); if (fx.length < 600) fx.push({ k: 'pop', x: e.x, y: e.y, r: 60, c: '#ff5a5a', life: 0.6, t: 0 }); if (!g.o.test && bump('mttd-gifts') >= 10) earn('santa'); break;
         case 'star': HAudio.sys('star'); if (!g.o.test) { const n = +(localStorage.getItem('mttd-stars') || 0) + 1; localStorage.setItem('mttd-stars', n); if (n >= 20) earn('starHunter'); } break;
         case 'wish': HAudio.sys('win'); flash = 0.6; flashCol = '255,246,176'; break;
         case 'midnight': HAudio.sys('win'); flash = 0.7; flashCol = '120,80,220'; earn('midnight'); break;
@@ -356,6 +373,7 @@
     if (!g.gem500 && g.gems >= 500) { g.gem500 = 1; earn('gemHoard'); }
     HAudio.setBgm(g.over ? 'off' : g.en.some(e => e.boss) ? 'boss' : g.night ? 'night' : 'normal');
     if (g.picks.length > lastPicks && !modalKind) showPicks();
+    if (g.cards && g.cardsN !== cardsSeen && !modalKind) { cardsSeen = g.cardsN; showCards(); }
     lastPicks = g.picks.length;
   }
 
@@ -449,7 +467,7 @@
     // 몬스터
     let boss = null;
     for (const e of g.en) {
-      const sz = e.rad * 2.9, img = e.fake ? ART.unit(e.fj, 0) : ART.mon(e.mon);
+      const sz = e.rad * 2.9, img = e.gift ? ART.gift() : e.fake ? ART.unit(e.fj, 0) : ART.mon(e.mon);
       if (e.special) glow(e.x, e.y, e.rad * 1.6, '#ffd34d');
       if (e.golden) glow(e.x, e.y, e.rad * 1.9 + Math.sin(t * 10) * 4, '#ffd34d');
       if (e.shadow) glow(e.x, e.y, e.rad * 2 + Math.sin(t * 4) * 6, '#6a2cff');
@@ -466,7 +484,15 @@
       if (e.ghost) { c.filter = 'grayscale(1) brightness(1.9)'; c.globalAlpha = ghostA * 0.8; }
       else if (g.night && !e.golden && !e.fake && c.filter === 'none') c.filter = 'brightness(.72)';
       c.drawImage(img, -sz / 2, -sz * 0.9, sz, sz);
-      const ey = g.night && !e.ghost && !e.golden && !e.fake && ART.eyes(e.mon);
+      const ey = g.night && !e.ghost && !e.golden && !e.fake && !e.gift && ART.eyes(e.mon);
+      const hatE = g.xmas && !e.gift && !e.fake && !e.ghost && ART.eyes(e.mon);
+      if (hatE) { // 🎅 산타 모자 (눈 위쪽)
+        c.filter = 'none'; c.globalAlpha = 1;
+        const hx = -sz / 2 + (hatE[0] + hatE[1]) / 2 * sz, hy = -sz * 0.9 + (hatE[2] - 0.17) * sz, w = sz * 0.36, h = sz * 0.3;
+        c.fillStyle = '#e8303f'; c.beginPath(); c.moveTo(hx - w / 2, hy); c.quadraticCurveTo(hx, hy - h * 1.2, hx + w * 0.55, hy - h * 0.7); c.lineTo(hx + w / 2, hy); c.closePath(); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.roundRect(hx - w / 2 - 2, hy - 4, w + 4, 8, 4); c.fill();
+        c.beginPath(); c.arc(hx + w * 0.55, hy - h * 0.7, sz * 0.045, 0, 7); c.fill();
+      }
       if (ey) { // 👀 밤에는 눈이 빨갛게 빛남
         c.filter = 'none'; c.globalAlpha = 0.7 + Math.sin(t * 6 + e.id) * 0.3; c.fillStyle = '#ff3048'; c.shadowColor = '#ff2040'; c.shadowBlur = 10;
         for (const ex of [ey[0], ey[1]]) { c.beginPath(); c.arc(-sz / 2 + ex * sz, -sz * 0.9 + ey[2] * sz, sz * 0.035, 0, 7); c.fill(); }
@@ -534,6 +560,12 @@
         c.beginPath(); c.arc(x, y, 1.5 + (k % 3), 0, 7); c.fill();
       }
     }
+    for (let k = cheerFx.length - 1; k >= 0; k--) { // 받은 응원이 아래에서 위로 떠오름
+      const f = cheerFx[k], p = (performance.now() - f.t0) / 2200;
+      if (p >= 1) { cheerFx.splice(k, 1); continue; }
+      c.globalAlpha = Math.min(1, (1 - p) * 2); c.font = `${70 + p * 30}px sans-serif`; c.textAlign = 'center';
+      c.fillText(f.e, f.x * T.W, T.H * (0.85 - p * 0.6)); c.textAlign = 'start'; c.globalAlpha = 1;
+    }
     if (flash > 0) { c.fillStyle = `rgba(${flashCol},${flash * 0.5})`; c.fillRect(0, 0, T.W, T.H); flash -= dt; if (flash <= 0) flashCol = '255,60,80'; }
   }
 
@@ -563,6 +595,7 @@
       <span><span class="k">클리어</span>+${g.o.goldStage}</span>
       <span><span class="k">난이도</span>${T.DIFFS[g.o.diff].n}${g.o.mode ? ' · 무한' : ''}</span>
       ${g.o.seat ? `<span><span class="k">자리</span>${g.o.seat}번 ${T.JOBS[T.seatJob(g.o.seat)].n}</span>` : ''}`);
+    $('bCards').classList.toggle('hidden', !g.cards);
     $('bPicks').classList.toggle('hidden', !g.picks.length); $('nPicks').textContent = g.picks.length;
     $('bAuto').classList.toggle('on', g.auto);
     $('bHidden').classList.toggle('hidden', !(g.hidOffered && T.canHidden(g)));
@@ -650,8 +683,14 @@
   // ---------- 모달 ----------
   function openModal(kind, html) { modalKind = kind; $('modalBox').innerHTML = html; $('modalBox').classList.toggle('wide', kind === 'watch'); $('modal').classList.remove('hidden'); }
   function closeModal() { modalKind = null; $('modal').classList.add('hidden'); }
+  function showCards() {
+    if (!g.cards) return closeModal();
+    openModal('cards', `<h2>🃏 웨이브 카드 <span class="muted">하나를 골라요</span></h2>
+      <div class="cards">${g.cards.map((c, n) => { const x = T.cardText(c); return `<button data-act="card" data-n="${n}"><span class="ci">${x.i}</span><span class="cn">${x.n}</span><span class="cd">${x.d}</span></button>`; }).join('')}</div>
+      <div class="row" style="margin-top:12px"><button data-act="close">나중에 고르기</button> <span class="muted">다음 보스를 넘기면 새 카드로 바뀌어요</span></div>`);
+  }
   function showPicks() {
-    if (!g.picks.length) return closeModal();
+    if (!g.picks.length) return g.cards ? showCards() : closeModal();
     const G = g.picks[0];
     openModal('picks', `<h2>선택시민 · <span style="color:${T.GRADES[G].c}">${T.GRADES[G].n}</span></h2>
       <p class="muted">원하는 직업을 골라요${g.picks.length > 1 ? ` (남은 선택 ${g.picks.length}번)` : ''}</p>
@@ -683,6 +722,7 @@
     snowman: ['❄️', '눈사람', '겨울 맵(12~2월)에서 1판'], moonHunter: ['🌕', '보름달 사냥꾼', '모든 판 합쳐 밤에 보스 10마리 처치'], twinShiny: ['💫', '반짝 쌍둥이', '한 판에 반짝 또잉이 2마리 뽑기'],
     allClear: ['🏆', '전 난이도 정복', '쉬움~익스트림 6개 난이도 모두 클리어'], bare: ['🧹', '맨주먹', '강화 없이 클리어'], gemHoard: ['💎', '보석 수집가', '보석 500개를 한 번에 들고 있기'],
     seller: ['💸', '판매왕', '모든 판 합쳐 1,000마리 판매'], streak3: ['🔁', '3연승', '3판 연속 클리어'], daily: ['📅', '개근상', '서로 다른 7일에 플레이'],
+    xmas: ['🎄', '메리 또잉마스', '크리스마스(12/24~25)에 1판'], santa: ['🎅', '산타 도우미', '모든 판 합쳐 선물상자 몬스터 10개 열기 (크리스마스)'],
     fullBus: ['👥', '만원 버스', '5명 이상 단체전 1판 끝까지'], silver: ['🥈', '아깝다', '단체전 최종 순위 2등 3번'], host5: ['🎤', '방장님', '방을 만들어 단체전 5판 끝까지'],
   };
   const NM_TIER = n => n >= 35 ? 4 : n >= 25 ? 3 : n >= 15 ? 2 : n >= 5 ? 1 : 0; // 칭호 개수 → 이름 색 (동·은·금·무지개)
@@ -802,6 +842,13 @@
         return start(false, o, seats[room.me]);
       }
       case 'watch': watchId = d.id; watchPicked = true; lastWatch = 0; loop.s = 0; return;
+      case 'cheer': { // 지금 보고 있는 사람에게 이모지 응원 (0.8초에 한 번)
+        const to = watchTarget(), now = performance.now();
+        if (!to || to === room.me) { toast('응원할 사람을 순위판에서 골라 주세요'); return; }
+        if (now - lastCheer < 800 || !CHEERS.includes(d.e)) return;
+        lastCheer = now; room.presence({ ch: { to, e: d.e, n: ++cheerN } }); HAudio.sys('draw');
+        toast(`${String(room.all[to].n).slice(0, 8)}님에게 ${d.e} 응원!`); return;
+      }
       case 'spectate': spect = true; loop.s = 0; closeModal(); return;
       case 'watchBig': openModal('watch', `<h2>관전</h2><canvas id="bigWatchCv" width="1445" height="1086" style="width:100%;border-radius:12px"></canvas><div class="row" style="margin-top:10px"><button data-act="close">닫기</button></div>`); lastWatch = 0; return;
       case 'pause': toast('멀티에서는 일시정지할 수 없어요'); return;
@@ -819,6 +866,8 @@
       case 'up': T.upgrade(g, +d.j, +d.k); break;
       case 'sp': T.summonSpecial(g, +d.k); break;
       case 'pick': if (T.pick(g, +d.j)) showPicks(); break;
+      case 'cards': showCards(); break;
+      case 'card': if (T.chooseCard(g, +d.n)) { HAudio.sys('mission'); g.picks.length ? showPicks() : closeModal(); } break;
       case 'picks': showPicks(); break;
       case 'claim': T.claim(g, d.id); break;
       case 'claimAll': T.claimAll(g); break;

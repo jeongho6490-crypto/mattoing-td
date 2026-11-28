@@ -633,6 +633,18 @@
     else if (o.hat && t === 2) hat(c, 'dark', o.hx, o.top, h);
   }
 
+  function gift() { // 🎁 크리스마스 선물상자 몬스터
+    if (cache.gift) return cache.gift;
+    const cv = mk(128, 128), c = cv.getContext('2d'); c.lineJoin = 'round';
+    c.beginPath(); c.roundRect(24, 50, 80, 64, 8); F(c, lin(c, 0, 50, 0, 114, '#ff5a5a', '#b81d2e'), '#5a0a14', 3);
+    c.beginPath(); c.roundRect(18, 38, 92, 20, 6); F(c, lin(c, 0, 38, 0, 58, '#ff7070', '#c92a3a'), '#5a0a14', 3);
+    c.fillStyle = '#3fbf5a'; c.fillRect(56, 38, 16, 76); c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(56, 58, 16, 3);
+    for (const k of [-1, 1]) { c.beginPath(); c.ellipse(64 + k * 16, 30, 16, 10, k * 0.5, 0, 7); F(c, '#4fd46a', '#1f6a2c', 2.5); }
+    circ(c, 64, 34, 7); F(c, '#3fbf5a', '#1f6a2c', 2);
+    c.fillStyle = '#1a1424'; ell(c, 46, 82, 4, 5); c.fill(); ell(c, 82, 82, 4, 5); c.fill();
+    c.strokeStyle = '#1a1424'; c.lineWidth = 2.5; c.beginPath(); c.arc(64, 90, 6, 0.1 * Math.PI, 0.9 * Math.PI); c.stroke();
+    return (cache.gift = cv);
+  }
   function mon(id) {
     const k = 'm' + id;
     if (!cache[k]) {
@@ -697,6 +709,8 @@
   }
 
   // 실제 시각이 밤(22시~6시)이면 밤 맵. 주소에 ?night=1 / ?day=1 로 강제 가능
+  // 크리스마스(12/24~25): 산타 모자 몬스터 + 선물상자 몬스터 (?xmas=1 로 강제)
+  const XMAS = /[?&]xmas=1/.test(location.search) || (new Date().getMonth() === 11 && [24, 25].includes(new Date().getDate()));
   // 12~2월은 눈 덮인 겨울 맵 (?winter=1 / ?winter=0 로 강제)
   const WINTER = /[?&]winter=1/.test(location.search) || (!/[?&]winter=0/.test(location.search) && [11, 0, 1].includes(new Date().getMonth()));
   const NIGHT = /[?&]night=1/.test(location.search) || (!/[?&]day=1/.test(location.search) && (new Date().getHours() >= 22 || new Date().getHours() < 6));
@@ -823,5 +837,5 @@
     return cv;
   }
 
-  window.ART = { unit, mon, map, eyes, JOB_COL, rgba, NIGHT, WINTER };
+  window.ART = { unit, mon, map, eyes, gift, JOB_COL, rgba, NIGHT, WINTER, XMAS };
 })();

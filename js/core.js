@@ -195,6 +195,34 @@
     ['h15', '자정의 사냥꾼', '자정의 박쥐 왕 처치', g => g.st.midKill, { gems: 50 }],
   ].forEach(([id, n, d, ok, rw]) => MISSIONS.push({ id, k: 'secret', n, d, ok, rw }));
 
+  // 웨이브 카드: 10스테이지(보스)를 넘길 때마다 3장 중 1장. job 카드는 직업이 무작위로 붙음
+  const CARDS = [
+    { i: '⚔️', n: () => '모두 강하게', d: () => '모든 또잉이 공격력 +8%', f: g => { g.buff.dmg += 0.08; } },
+    { i: '💪', job: 1, n: j => JOBS[j].n + ' 특훈', d: j => JOBS[j].n + ' 공격력 +25%', f: (g, j) => { g.buff.jd[j] += 0.25; } },
+    { i: '⚡', job: 1, n: j => JOBS[j].n + ' 속공', d: j => JOBS[j].n + ' 공격 속도 +15%', f: (g, j) => { g.buff.jr[j] += 0.15; } },
+    { i: '🔭', n: () => '멀리 보기', d: () => '모든 또잉이 사거리 +8%', f: g => { g.buff.r += 0.08; } },
+    { i: '❤️', n: () => '튼튼한 정원', d: () => '목숨 +5', f: g => { g.lives += 5; g.lives0 += 5; } },
+    { i: '🩹', n: () => '보스 약화', d: () => '다음 보스 체력·보호막 −20%', f: g => { g.bossCut = 1; } },
+    { i: '💰', n: () => '용돈', d: () => '골드 +1,000', f: g => { g.gold += 1000; } },
+    { i: '💎', n: () => '보석 주머니', d: () => '보석 +30', f: g => { g.gems += 30; } },
+    { i: '🎟️', n: () => '에픽 초대장', d: () => '선택시민(에픽) 1번', f: g => { g.picks.push(3); } },
+    { i: '🍀', n: () => '대박 예감', d: () => '랜덤 합성 두 등급 상승 확률 +10% (최대 40%)', f: g => { g.buff.jump = Math.min(0.3, g.buff.jump + 0.1); } },
+  ];
+  function offerCards(g) {
+    const ks = CARDS.map((_, k) => k);
+    for (let i = ks.length - 1; i > 0; i--) { const k = Math.floor(g.rng() * (i + 1)); [ks[i], ks[k]] = [ks[k], ks[i]]; }
+    g.cards = ks.slice(0, 3).map(k => ({ k, j: rndJob(g) })); g.cardsN++;
+    ev(g, 'cards');
+  }
+  const cardText = c => { const C = CARDS[c.k]; return { i: C.i, n: C.n(c.j), d: C.d(c.j) }; };
+  function chooseCard(g, n) {
+    const c = g.cards && g.cards[n];
+    if (!c || g.over) return false;
+    CARDS[c.k].f(g, c.j); g.cards = null; g.st.cardsUsed++;
+    ev(g, 'card'); toast(g, `${cardText(c).i} ${cardText(c).n}: ${cardText(c).d}`);
+    return true;
+  }
+
   // ---------- 스테이지 (특성은 스테이지 번호로 고정 시드 → 모두에게 같음) ----------
   // 무한 모드(mode 1): 60까지는 보통과 같고, 이후 체력 ×1.08/스테이지, 10스테이지마다 특성 +1·속도 +3%, 몬스터는 ★단계로 반복
   const INF_BOSS = [10, 20, 30, 40, 50, 60];
@@ -239,14 +267,15 @@
 
   // ---------- 상태 ----------
   function create(opt) {
-    const o = Object.assign({ night: false, diff: 1, mode: 0, gold0: 600, goldStage: 200, wait: 10, hpPct: 100, speed: 2, test: false, seed: (Date.now() ^ (Math.random() * 1e9)) >>> 0 }, opt);
+    const o = Object.assign({ night: false, xmas: false, diff: 1, mode: 0, gold0: 600, goldStage: 200, wait: 10, hpPct: 100, speed: 2, test: false, seed: (Date.now() ^ (Math.random() * 1e9)) >>> 0 }, opt);
     return {
       o, night: !!o.night, rng: rngMaker(o.seed), stages: [], N: o.mode ? Infinity : DIFFS[o.diff].st, exStage: null, trueEnd: false, hidOffered: false,
       stage: 1, phase: 'wait', timer: o.wait, speed: o.speed, time: 0,
       gold: o.gold0, gems: 0, lives: o.mode ? 99 : DIFFS[o.diff].lv, lives0: o.mode ? 99 : DIFFS[o.diff].lv, // 무한 모드는 목숨 99
       slots: new Array(NS).fill(null), en: [], toSpawn: 0, spawnT: 0, cur: null,
+      buff: { dmg: 0, r: 0, jump: 0, jd: JOBS.map(() => 0), jr: JOBS.map(() => 0) }, cards: null, cardsN: 0, bossCut: 0, xmas: !!o.xmas,
       uid: 1, eid: 1, up: JOBS.map(() => [0, 0, 0]), picks: [], spCd: [0, 0, 0, 0, 0], auto: false, autoT: 0, mT: 0,
-      st: { kills: 0, boss: 0, draws: 0, merges: 0, ups: 0, streak: 0, sp: 0, clutch: 0, sellLeg: 0, konami: 0, hidden: 0, shiny: 0, golden: 0, sells: 0, quick: 0, bossFast: 0, infSt: 0, spk1: 0, spk2: 0, spk3: 0, spk4: 0, spk5: 0, maxU: 0, bossLeak: 0, lucky: 0, fake: 0, rainbow: 0, shadow: 0, ghost: 0, stars: 0, midnight: 0, midKill: 0 }, leaked: false,
+      st: { kills: 0, boss: 0, draws: 0, merges: 0, ups: 0, streak: 0, sp: 0, clutch: 0, sellLeg: 0, konami: 0, hidden: 0, shiny: 0, golden: 0, sells: 0, quick: 0, bossFast: 0, infSt: 0, spk1: 0, spk2: 0, spk3: 0, spk4: 0, spk5: 0, maxU: 0, bossLeak: 0, lucky: 0, fake: 0, rainbow: 0, shadow: 0, ghost: 0, stars: 0, midnight: 0, midKill: 0, gifts: 0, cardsUsed: 0 }, leaked: false,
       mdone: {}, mready: {}, dps: [], ev: [], over: null,
     };
   }
@@ -306,7 +335,7 @@
     cand.sort((a, b) => cnt[g.slots[a].j] - cnt[g.slots[b].j]); // 같은 합성에 덜 쓸모 있는 것부터 소모
     const shiny = u.shiny || g.slots[cand[0]].shiny || g.slots[cand[1]].shiny;
     g.slots[cand[0]] = g.slots[cand[1]] = g.slots[i] = null;
-    const jump = u.g <= 3 && g.rng() < 0.1, G = Math.min(5, u.g + (jump ? 2 : 1) + (shiny ? 1 : 0));
+    const jump = u.g <= 3 && g.rng() < 0.1 + g.buff.jump, G = Math.min(5, u.g + (jump ? 2 : 1) + (shiny ? 1 : 0));
     place(g, rndJob(g), G, i);
     g.st.merges++; ev(g, 'merge', { i, G, jump });
     if (jump) toast(g, '대박! 두 등급 상승 → ' + GRADES[G].n);
@@ -419,6 +448,7 @@
         s.r *= T4(G, 1.2, 1.4) * (1 + 0.1 * c); break;
     }
     if (g.night && i != null && LIT[i]) s.r *= 1.1;
+    s.dmg *= 1 + g.buff.dmg + g.buff.jd[u.j]; s.rate *= 1 + g.buff.jr[u.j]; s.r *= 1 + g.buff.r; // 웨이브 카드
     return s;
   }
 
@@ -458,6 +488,11 @@
     ev(g, 'kill', { x: e.x, y: e.y, boss: e.boss });
     if (e.golden) { g.gold += 1000; g.st.golden++; ev(g, 'golden', { x: e.x, y: e.y }); toast(g, '💰 황금 몬스터 처치! +1000골드'); }
     if (e.fake) { g.picks.push(5); g.st.fake++; ev(g, 'fake', { x: e.x, y: e.y }); toast(g, '👻 가짜 또잉이를 잡았어요! 레전더리 선택시민 1번'); }
+    if (e.gift) { // 🎁 선물상자: 골드 500 / 보석 20 / 에픽 선택시민 중 하나
+      const k = Math.floor(g.rng() * 3); g.st.gifts++;
+      if (k === 0) g.gold += 500; else if (k === 1) g.gems += 20; else g.picks.push(3);
+      ev(g, 'gift', { x: e.x, y: e.y }); toast(g, '🎁 선물상자! ' + ['골드 +500', '보석 +20', '선택시민(에픽)'][k]);
+    }
     if (e.ghost) { g.gems += 10; g.st.ghost++; ev(g, 'ghost', { x: e.x, y: e.y }); toast(g, '🦉 반딧불 유령 처치! 보석 +10'); }
     if (e.shadow) { g.st.shadow++; ev(g, 'shadow'); toast(g, '🌑 그림자 또잉이 처치!!'); }
     if (e.midnight) { g.gems += 50; g.st.midKill = 1; ev(g, 'midnight'); toast(g, '🧛 자정의 박쥐 왕 처치! 보석 +50'); }
@@ -588,7 +623,7 @@
     if (e.ex) { toast(g, '진짜 최종 보스가 빠져나갔어요… (클리어는 인정)'); return; }
     if (e.golden) { toast(g, '황금 몬스터가 도망갔어요'); return; }
     if (e.fake) { toast(g, '가짜 또잉이가 도망갔어요'); return; }
-    if (e.ghost) return; // 반딧불 유령은 조용히 사라짐
+    if (e.ghost || e.gift) return; // 반딧불 유령·선물상자는 조용히 사라짐
     if (e.midnight) { toast(g, '자정의 박쥐 왕이 날아갔어요 (목숨은 그대로)'); return; }
     if (e.boss) g.st.bossLeak++;
     g.lives -= e.boss ? 10 : 1; g.leaked = true;
@@ -617,7 +652,7 @@
       g.stage++; g.phase = 'wait'; g.timer = g.o.wait;
       ev(g, 'extra'); toast(g, '목숨을 하나도 잃지 않았어요… 진짜 최종 보스가 깨어납니다!');
     } else if (g.stage >= g.N) end(g, 'win');
-    else { g.stage++; g.phase = 'wait'; g.timer = g.o.wait; if (g.o.mode) g.st.infSt = g.stage; }
+    else { g.stage++; g.phase = 'wait'; g.timer = g.o.wait; if (g.o.mode) g.st.infSt = g.stage; if (g.cur && g.cur.boss) offerCards(g); }
   }
 
   function counts(g) {
@@ -665,8 +700,10 @@
       g.spawnT -= dt;
       if (g.spawnT <= 0) {
         const e = spawnE(g, g.cur);
+        if (g.cur.boss && g.bossCut) { g.bossCut = 0; e.hp *= 0.8; e.max *= 0.8; e.sh *= 0.8; e.shMax *= 0.8; toast(g, '🩹 보스 약화 카드 적용: 체력 −20%'); }
         if (!g.cur.boss && g.rng() < 0.01) { e.golden = true; e.spd *= 1.8; ev(g, 'goldenSpawn'); toast(g, '💰 황금 몬스터 등장! 도망가기 전에 잡아요'); }
         else if (g.night && !g.cur.boss && g.rng() < 0.02) { e.ghost = true; }
+        else if (g.xmas && !g.cur.boss && g.rng() < 0.03) { e.gift = true; }
         else if (!g.cur.boss && g.rng() < 0.001) { e.fake = true; e.fj = rndJob(g); e.spd *= 1.5; ev(g, 'goldenSpawn'); toast(g, '👻 또잉이…? 가짜 또잉이가 나타났어요! 잡으면 레전더리'); }
         g.toSpawn--; g.spawnT += g.cur.gap;
       }
@@ -742,7 +779,7 @@
   };
 
   root.TD = {
-    W: M.W, H: M.H, L, PTS, SLOTS, NS, ORDER, LIT, LAMP_R, star, midnight, posAt, STEP: 1 / 30,
+    W: M.W, H: M.H, L, PTS, SLOTS, NS, ORDER, LIT, LAMP_R, star, midnight, CARDS, cardText, chooseCard, posAt, STEP: 1 / 30,
     JOBS, GRADES, DIFFS, SPEEDS, TRAITS, MONS, SPECIAL, SP_CD, UPG, MISSIONS,
     create, step, draw, draw10, mergeSame, mergeRandom, mergeAll, sell, swap, upgrade, upCost, pick, summonSpecial,
     ustat, counts, rewardText, seatJob, claim, claimAll, stageOf, canHidden, hidCost, unlockHidden, secret, HID_MUL, RAIN_MUL, snap, unsnap, test,

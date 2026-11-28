@@ -213,4 +213,24 @@ for (const [diff, seed] of [[0, 1], [1, 2], [3, 3]]) {
   const g50 = w.gems; TD.test.killAll(w); assert(w.gems === g50 + 50 && w.st.midKill && !w.picks.includes(undefined), '자정 보스 처치');
   const m = TD.create({ seed: 43, night: true }); TD.midnight(m); m.en[0].d = TD.L - 1; TD.step(m, TD.STEP); assert(m.lives === 50, '자정 보스 놓쳐도 목숨 그대로');
 }
+// 웨이브 카드: 보스 스테이지를 넘기면 3장, 고르면 효과 / 보스 약화 / 선물상자
+{
+  const g = TD.create({ seed: 51 });
+  g.stage = 10; g.phase = 'wave'; g.cur = TD.stageOf(g, 10); g.toSpawn = 0; TD.step(g, TD.STEP);
+  assert(g.stage === 11 && g.cards && g.cards.length === 3 && new Set(g.cards.map(c => c.k)).size === 3, '카드 3장');
+  assert(!TD.chooseCard(g, 5) && TD.chooseCard(g, 0) && !g.cards && !TD.chooseCard(g, 0), '카드 고르기 1번');
+  for (let k = 0; k < TD.CARDS.length; k++) {
+    const h = TD.create({ seed: 52 }); h.cards = [{ k, j: 1 }];
+    const before = JSON.stringify([h.gold, h.gems, h.lives, h.picks, h.buff, h.bossCut]);
+    assert(TD.chooseCard(h, 0) && JSON.stringify([h.gold, h.gems, h.lives, h.picks, h.buff, h.bossCut]) !== before, '카드 효과 ' + k);
+  }
+  const a = TD.create({ seed: 53 }), b = TD.create({ seed: 53 }); a.cards = [{ k: 1, j: 2 }]; TD.chooseCard(a, 0);
+  assert(Math.abs(TD.ustat(a, { j: 2, g: 0 }).dmg / TD.ustat(b, { j: 2, g: 0 }).dmg - 1.25) < 1e-9, '특훈 +25%');
+  const c = TD.create({ seed: 54 }); c.bossCut = 1; c.stage = 10; TD.test.startNow(c);
+  for (let n = 0; n < 30 * 12 && !c.en.length; n++) TD.step(c, TD.STEP);
+  assert(Math.abs(c.en[0].max / TD.stageOf(c, 10).hp - 0.8) < 1e-9 && !c.bossCut, '보스 약화');
+  const x = TD.create({ seed: 55, xmas: true }), before = [x.gold, x.gems, x.picks.length];
+  x.en.push({ gift: true, tr: {}, max: 1, hp: 1, d: 0 }); TD.test.killAll(x);
+  assert(x.st.gifts === 1 && (x.gold === before[0] + 500 || x.gems === before[1] + 20 || x.picks.length === 1), '선물상자');
+}
 console.log('OK');
