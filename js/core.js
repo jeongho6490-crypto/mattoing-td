@@ -46,8 +46,9 @@
   ];
   const HID_MUL = 1.3;
   const DIFFS = [
-    { n: '쉬움', m: 0.7, st: 60 }, { n: '보통', m: 1, st: 60 }, { n: '어려움', m: 1.8, st: 60 },
-    { n: '헬', m: 2.4, st: 60 }, { n: '나이트메어', m: 2.8, st: 70 }, { n: '익스트림', m: 3, st: 80 },
+    // m 체력 배율, spd 이동속도 배율(어려울수록 빠름), lv 시작 목숨(모두 50)
+    { n: '쉬움', m: 0.7, st: 60, spd: 0.95, lv: 50 }, { n: '보통', m: 1, st: 60, spd: 1, lv: 50 }, { n: '어려움', m: 1.8, st: 60, spd: 1.08, lv: 50 },
+    { n: '헬', m: 2.4, st: 60, spd: 1.15, lv: 50 }, { n: '나이트메어', m: 2.8, st: 70, spd: 1.22, lv: 50 }, { n: '익스트림', m: 3, st: 80, spd: 1.3, lv: 50 },
   ];
   const SPEEDS = [1, 2, 3, 4, 6, 8];
   const TRAITS = {
@@ -143,6 +144,7 @@
     ['h2', '아낌없이', '레전더리 판매하기', g => g.st.sellLeg, { gems: 40 }],
     ['h3', '외골수', '판에 같은 직업 노멀만 8마리 이상', (g, c) => c.some(r => r[0] >= 8 && r[0] === g.slots.filter(Boolean).length), { gold: 800 }],
     ['h4', '비밀 커맨드', '숨겨진 커맨드 입력', g => g.st.konami, { gems: 20 }],
+    ['h8', '황금 사냥꾼', '황금 몬스터 처치', g => g.st.golden, { gems: 30 }],
     ['h5', '검은 계약', '히든 직업 열기', g => g.st.hidden, { gems: 50 }],
     ['h6', '반짝반짝', '반짝 또잉이 뽑기', g => g.st.shiny, { gems: 30 }],
     ['h7', '뚝심', '합성 없이 10스테이지 넘기기', g => g.stage > 10 && !g.st.merges, { gold: 1000 }],
@@ -177,7 +179,7 @@
       s, boss, last, tr, hp, sh: tr.shield ? hp * (boss ? 0.5 : 0.6) : 0, star: inf ? Math.floor((s - 1) / 60) : 0,
       mon: boss ? (over ? INF_BOSS[(s / 10 - 7) % 6] : bossMon[s]) : s <= 60 ? s : inf ? (Math.floor((s - 61) / 10) % 6) * 10 + (s - 1) % 10 + 1 : 51 + (s - 1) % 10,
       count: boss ? 1 : Math.round((s <= 30 ? 20 : 24) * (tr.swarm ? 1.7 : 1)),
-      spd: (boss ? 62 : 130 * (tr.fast ? 1.45 : 1) * (tr.giant ? 0.68 : 1)) * spdM,
+      spd: (boss ? 62 : 130 * (tr.fast ? 1.45 : 1) * (tr.giant ? 0.68 : 1)) * spdM * D.spd,
       gap: tr.swarm ? 0.39 : 0.65,
     };
   }
@@ -193,9 +195,9 @@
     return {
       o, rng: rngMaker(o.seed), stages: [], N: o.mode ? Infinity : DIFFS[o.diff].st, exStage: null, trueEnd: false, hidOffered: false,
       stage: 1, phase: 'wait', timer: o.wait, speed: o.speed, time: 0,
-      gold: o.gold0, gems: 0, lives: 50, slots: new Array(NS).fill(null), en: [], toSpawn: 0, spawnT: 0, cur: null,
+      gold: o.gold0, gems: 0, lives: DIFFS[o.diff].lv, lives0: DIFFS[o.diff].lv, slots: new Array(NS).fill(null), en: [], toSpawn: 0, spawnT: 0, cur: null,
       uid: 1, eid: 1, up: JOBS.map(() => [0, 0, 0]), picks: [], spCd: [0, 0, 0, 0, 0], auto: false, autoT: 0, mT: 0,
-      st: { kills: 0, boss: 0, draws: 0, merges: 0, ups: 0, streak: 0, sp: 0, clutch: 0, sellLeg: 0, konami: 0, hidden: 0, shiny: 0 }, leaked: false,
+      st: { kills: 0, boss: 0, draws: 0, merges: 0, ups: 0, streak: 0, sp: 0, clutch: 0, sellLeg: 0, konami: 0, hidden: 0, shiny: 0, golden: 0 }, leaked: false,
       mdone: {}, mready: {}, dps: [], ev: [], over: null,
     };
   }
@@ -281,9 +283,12 @@
     g.lives -= 10; g.st.hidden++; ev(g, 'hidden', { i: at });
     return true;
   }
-  function secret(g) { // 비밀 커맨드 보상 (판당 1번). 입력 방법은 UI에서
-    if (g.over || g.st.konami) return false;
-    g.st.konami = 1; g.gems += 30; ev(g, 'secret');
+  // 비밀 커맨드: k=1 '또잉' → 보석 30, k=2 '마또' → 골드 500. 각각 판당 1번 (입력 감지는 UI)
+  function secret(g, k) {
+    if (g.over || !(k === 1 || k === 2) || (g.st.konami & k)) return false;
+    g.st.konami |= k;
+    if (k === 1) g.gems += 30; else g.gold += 500;
+    ev(g, 'secret', { k });
     return true;
   }
 
@@ -304,7 +309,7 @@
     if (g.over) return false;
     if (g.spCd[k] > 0) { toast(g, '아직 쿨타임이에요'); return false; }
     const S = SPECIAL[k], D = DIFFS[g.o.diff], hp = S.hp * D.m * g.o.hpPct / 100;
-    spawnE(g, { mon: S.mon, boss: true, last: false, hp, sh: 0, spd: S.spd, tr: {} }, { special: k + 1, wave: false });
+    spawnE(g, { mon: S.mon, boss: true, last: false, hp, sh: 0, spd: S.spd * D.spd, tr: {} }, { special: k + 1, wave: false });
     g.spCd[k] = SP_CD; ev(g, 'special', { k });
     return true;
   }
@@ -367,6 +372,7 @@
     e.dead = true; e.hp = 0;
     g.st.kills++; if (src) src.kl++;
     ev(g, 'kill', { x: e.x, y: e.y, boss: e.boss });
+    if (e.golden) { g.gold += 1000; g.st.golden++; ev(g, 'golden', { x: e.x, y: e.y }); toast(g, '💰 황금 몬스터 처치! +1000골드'); }
     if (e.special) {
       const S = SPECIAL[e.special - 1];
       g.gold += S.gold; g.st.sp++; toast(g, '특수보스 ' + e.special + '단계 처치! +' + S.gold + '골드');
@@ -488,6 +494,7 @@
     e.dead = true;
     if (e.special) { toast(g, '특수보스가 빠져나갔어요 (목숨은 그대로)'); return; }
     if (e.ex) { toast(g, '진짜 최종 보스가 빠져나갔어요… (클리어는 인정)'); return; }
+    if (e.golden) { toast(g, '황금 몬스터가 도망갔어요'); return; }
     g.lives -= e.boss ? 10 : 1; g.leaked = true;
     ev(g, 'leak', { boss: e.boss });
     if (e.boss && e.last) end(g, 'lose');
@@ -507,7 +514,7 @@
     g.slots.forEach(u => { if (u && (u.dmg || u.kl)) g.dps.push({ j: u.j, G: u.g, dmg: u.dmg, kl: u.kl }); if (u) u.dmg = u.kl = 0; });
     g.dps.sort((a, b) => b.dmg - a.dmg);
     ev(g, 'clear', { s: g.stage, gold: g.o.goldStage });
-    if (g.stage >= g.N && !g.exStage && g.lives === 50) { // 목숨을 하나도 안 잃고 마지막까지 → 진짜 최종 보스
+    if (g.stage >= g.N && !g.exStage && g.lives === g.lives0) { // 목숨을 하나도 안 잃고 마지막까지 → 진짜 최종 보스
       const L = stageOf(g, g.N), hp = L.hp * 2.5;
       g.exStage = { s: g.N + 1, boss: true, last: false, ex: true, tr: { shield: 1, regen: 1, armor: 1 }, hp, sh: hp * 0.5, star: 0, mon: 61, count: 1, spd: 55, gap: 0.65 };
       g.stage++; g.phase = 'wait'; g.timer = g.o.wait;
@@ -559,7 +566,11 @@
     if (g.phase === 'wait' && !spOn) { g.timer -= dt / g.speed; if (g.timer <= 0) startWave(g); } // 대기는 화면 초 기준
     if (g.toSpawn > 0) {
       g.spawnT -= dt;
-      if (g.spawnT <= 0) { spawnE(g, g.cur); g.toSpawn--; g.spawnT += g.cur.gap; }
+      if (g.spawnT <= 0) {
+        const e = spawnE(g, g.cur);
+        if (!g.cur.boss && g.rng() < 0.01) { e.golden = true; e.spd *= 1.8; ev(g, 'goldenSpawn'); toast(g, '💰 황금 몬스터 등장! 도망가기 전에 잡아요'); }
+        g.toSpawn--; g.spawnT += g.cur.gap;
+      }
     }
     for (const e of g.en) {
       if (e.dead) continue;
@@ -623,7 +634,7 @@
     jump(g, s) { g.en = []; g.toSpawn = 0; g.stage = Math.max(1, Math.min(g.N, s | 0)); g.phase = 'wait'; g.timer = g.o.wait; },
     startNow(g) { if (g.phase === 'wait') g.timer = 0; },
     killAll(g) { for (const e of g.en) if (!e.dead) kill(g, e, null); },
-    heal(g) { g.lives = 50; },
+    heal(g) { g.lives = g.lives0; },
     upMax(g) { g.up = JOBS.map(() => [20, 5, 5]); },
     upReset(g) { g.up = JOBS.map(() => [0, 0, 0]); },
   };

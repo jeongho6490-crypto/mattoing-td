@@ -142,6 +142,9 @@ select:disabled,input:disabled{opacity:.7}
 /* 히든 */
 button.hid{background:#1c1430;border-color:#9b6bff;color:#e4dcff;font-weight:700;box-shadow:0 0 12px rgba(155,107,255,.5)}
 .best-line{margin-top:10px;color:var(--gold);font-size:13px;font-weight:700}
+.ttl{font-size:13px;margin-left:2px}
+.titles{margin-top:6px;color:#e4dcff;font-weight:400}
+.titles span{margin-right:8px}
 /* 미션 받기 */
 button.claim{background:var(--gold);border-color:var(--gold);color:#3a2a00;font-weight:700;padding:5px 12px;font-size:12.5px;animation:pulse 1.2s ease-in-out infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 4px rgba(255,211,77,.25)}}

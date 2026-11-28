@@ -29,7 +29,7 @@
   const OPTF = [['speed', '속도'], ['diff', '난이도'], ['mode', '모드'], ['gold0', '시작 골드', 0, 9999, 600], ['goldStage', '스테이지당 골드', 0, 9999, 200], ['wait', '웨이브 대기(초)', 1, 120, 10], ['hpPct', '몬스터 체력(%)', 10, 1000, 100]];
   // 칩으로 고르고, 골드·대기·체력은 직접 입력도 됨. 값은 각 항목의 input(#px-k)에 들어 있음
   const PRESET = {
-    speed: T.SPEEDS.map(s => [s, 'x' + s]), diff: T.DIFFS.map((d, i) => [i, d.n, `체력 ×${d.m} · ${d.st}스테이지`]),
+    speed: T.SPEEDS.map(s => [s, 'x' + s]), diff: T.DIFFS.map((d, i) => [i, d.n, `체력 ×${d.m} · 속도 ×${d.spd} · ${d.st}스테이지`]),
     mode: [[0, '일반'], [1, '무한', '목숨이 0이 될 때까지 계속. 60스테이지 이후에도 몬스터가 계속 강해져요']],
     gold0: [300, 600, 1000, 2000], goldStage: [100, 200, 300, 500], wait: [5, 10, 15, 30, 60], hpPct: [50, 100, 150, 200, 300],
   };
@@ -62,7 +62,7 @@
     '같은 등급이면 직업이 달라도 <b>3마리</b>를 <b>랜덤 합성</b>할 수 있어요. 10% 확률로 두 등급이 올라요.',
     '골드는 몬스터를 잡아서가 아니라 <b>웨이브의 몬스터를 모두 정리한 순간</b> 들어와요. 그래서 다음 웨이브 전에 뽑기와 합성을 해요. 시작 골드와 스테이지당 골드는 왼쪽에서 바꿀 수 있어요.',
     '다음 웨이브 타이머는 <b>이전 웨이브가 모두 사라진 뒤</b>에 흘러요. 대기 시간은 화면에 보이는 초 기준이라 배속과 상관없어요.',
-    '몬스터는 왼쪽 위 <b>나무 문</b>으로 들어와 나선 길을 돌아 <b>가운데 제단</b>으로 빠져나가요. 빠져나가면 목숨이 줄어요(보스는 10). 목숨은 50이에요.',
+    '몬스터는 왼쪽 위 <b>나무 문</b>으로 들어와 나선 길을 돌아 <b>가운데 제단</b>으로 빠져나가요. 빠져나가면 목숨이 줄어요(보스는 10). 목숨은 50이에요. 난이도가 어려울수록 몬스터 체력이 많고 조금씩 더 빨라요.',
     '10스테이지마다 <b>보스</b>가 나와요. 잡으면 <b>선택시민</b>으로 원하는 직업을 골라 받아요. 마지막 스테이지(기본 60, 나이트메어 70, 익스트림 80)까지 막으면 승리, 마지막 보스를 놓치면 바로 탈락이에요.',
     '몬스터마다 <b>특성</b>이 있어요(질주, 거구, 보호막, 재생, 장갑, 회피, 분노, 분열, 무리). 게임 중 오른쪽 몬스터 정보에서 확인하세요.',
     '<b>직업 강화</b>: 보석으로 직업마다 공격력과 고유 능력을 올려요. 그 직업 전체(앞으로 뽑을 것 포함)에 적용되고 되돌릴 수 없어요.',
@@ -73,14 +73,24 @@
   ].map(t => `<li>${t}</li>`).join('');
   $('helpStart').innerHTML = HELP;
 
+  // 퍼레이드 또잉이를 누르면 크게 점프 + 하트 + 소리 (쓰다듬기)
+  const petT = {};
+  const paradeX = (now, k) => ((now * 0.05 + k * 110) % 1100) - 90;
   function parade(now) {
     pc.clearRect(0, 0, 960, 130);
     for (let k = 0; k < 10; k++) {
-      const j = k % 8, G = Math.floor(now / 2500 + k) % 6;
-      const x = ((now * 0.05 + k * 110) % 1100) - 90, hop = Math.abs(Math.sin(now / 170 + k * 1.3)) * 22;
+      const j = k % 8, G = Math.floor(now / 2500 + k) % 6, x = paradeX(now, k);
+      const p = petT[k] ? (now - petT[k]) / 600 : 1, pet = p < 1 ? Math.sin(p * Math.PI) : 0;
+      const hop = Math.abs(Math.sin(now / 170 + k * 1.3)) * 22 * (1 - pet) + pet * 34;
       pc.drawImage(ART.unit(j, G), x, 34 - hop, 96, 96);
+      if (pet) { pc.globalAlpha = 1 - p; pc.fillStyle = '#ff8fb1'; pc.font = '26px sans-serif'; pc.fillText('♥', x + 60, 30 - p * 24); pc.globalAlpha = 1; }
     }
   }
+  $('parade').addEventListener('pointerdown', e => {
+    HAudio.init();
+    const r = $('parade').getBoundingClientRect(), x = (e.clientX - r.left) * 960 / r.width, now = performance.now();
+    for (let k = 0; k < 10; k++) { const px = paradeX(now, k); if (x >= px + 10 && x <= px + 86) { petT[k] = now; HAudio.sys('pet'); break; } }
+  });
 
   const showScreen = id => ['scStart', 'scLobby', 'scGame'].forEach(s => $(s).classList.toggle('hidden', s !== id));
   const shown = id => !$(id).classList.contains('hidden');
@@ -122,9 +132,9 @@
     const msg = $('netMsg');
     msg.textContent = kind === 'create' ? '방 만드는 중…' : '입장하는 중…';
     try {
-      if (kind === 'create') room = await MTTD_ROOM.host({ n: nick(), h: 1, ph: 'lobby', opt: cleanOpt(readOpt('o')), gn: 0 });
+      if (kind === 'create') room = await MTTD_ROOM.host({ n: nick(), tt: myTitles(), h: 1, ph: 'lobby', opt: cleanOpt(readOpt('o')), gn: 0 });
       else {
-        room = await MTTD_ROOM.join($('oCode').value, { n: nick(), ph: 'lobby' });
+        room = await MTTD_ROOM.join($('oCode').value, { n: nick(), tt: myTitles(), ph: 'lobby' });
         const H = hostP(); seenGn = H ? H.gn : 0; // 이미 시작된 판에는 끼지 않고 순위만 봄
       }
       localStorage.setItem('mttd-nick', $('oNick').value.trim());
@@ -153,7 +163,7 @@
     renderLobby();
   }
   function rankHtml() {
-    return ranked().map((p, i) => `<li data-act="watch" data-id="${esc(p.id)}" class="${p.id === watchId ? 'cur' : ''}"><b>${i + 1}</b> ${esc(p.n)}${p.id === room.me ? ' <span class="tag me">나</span>' : ''}
+    return ranked().map((p, i) => `<li data-act="watch" data-id="${esc(p.id)}" class="${p.id === watchId ? 'cur' : ''}"><b>${i + 1}</b> ${esc(p.n)}${titleOf(p)}${p.id === room.me ? ' <span class="tag me">나</span>' : ''}
       <span class="muted">${+p.sn >= 1 && +p.sn <= 10 && p.ph !== 'lobby' ? T.JOBS[T.seatJob(+p.sn)].n + ' · ' : ''}${p.ph === 'play' ? `${+p.st || 0}스테이지 ❤${+p.lv || 0}` : p.ph === 'lobby' ? '대기 중' : `${PH[p.ph] || ''} ${+p.st || 0}스테이지`}</span></li>`).join('');
   }
   function renderLobby() {
@@ -162,7 +172,7 @@
     $('lbSetNote').textContent = host ? '방장만 바꿀 수 있어요' : '방장이 정해요';
     const ps = Object.entries(room.all).sort((a, b) => !!b[1].h - !!a[1].h);
     $('lbCount').textContent = ps.length + '/' + MTTD_ROOM.MAX;
-    setH($('lbList'), ps.map(([id, p]) => `<li><b>${esc(p.n)}</b>${p.h ? ' <span class="tag">방장</span>' : ''}${id === room.me ? ' <span class="tag me">나</span>' : ''} <span class="muted">${PH[p.ph] || ''}</span></li>`).join(''));
+    setH($('lbList'), ps.map(([id, p]) => `<li><b>${esc(p.n)}</b>${titleOf(p)}${p.h ? ' <span class="tag">방장</span>' : ''}${id === room.me ? ' <span class="tag me">나</span>' : ''} <span class="muted">${PH[p.ph] || ''}</span></li>`).join(''));
     $('lbStart').classList.toggle('hidden', !host); $('lbWait').classList.toggle('hidden', host);
     const playing = ps.some(([, p]) => p.ph && p.ph !== 'lobby');
     $('lbWatch').classList.toggle('hidden', !playing);
@@ -203,7 +213,7 @@
     const h = el.height * 0.09;
     c.fillStyle = 'rgba(10,12,30,.7)'; c.fillRect(0, 0, el.width, h);
     c.fillStyle = '#fff'; c.font = Math.round(h * 0.65) + 'px Jua, sans-serif';
-    c.fillText(p ? `${String(p.n).slice(0, 8)} · ${+p.st || 0}스테이지 · ❤${+p.lv || 0}${p.ph === 'dead' ? ' · 탈락' : p.ph === 'won' ? ' · 클리어' : ''}` : '관전할 사람이 없어요', 8, h * 0.72);
+    c.fillText(p ? `${String(p.n).slice(0, 8)}${titleOf(p, true)} · ${+p.st || 0}스테이지 · ❤${+p.lv || 0}${p.ph === 'dead' ? ' · 탈락' : p.ph === 'won' ? ' · 클리어' : ''}` : '관전할 사람이 없어요', 8, h * 0.72);
   }
 
   function spectBar() {
@@ -230,7 +240,7 @@
   function showFinal(ps) {
     const medal = ['🥇', '🥈', '🥉'];
     openModal('final', `<div class="result"><h2>최종 순위</h2>
-      <table class="dps final">${ps.map((p, i) => { const r = resOf(p); return `<tr class="${p.id === room.me ? 'me' : ''}"><td class="rk">${medal[i] || i + 1}</td><td><b>${esc(String(p.n).slice(0, 8))}</b>${p.id === room.me ? ' <span class="tag me">나</span>' : ''}</td>
+      <table class="dps final">${ps.map((p, i) => { const r = resOf(p); return `<tr class="${p.id === room.me ? 'me' : ''}"><td class="rk">${medal[i] || i + 1}</td><td><b>${esc(String(p.n).slice(0, 8))}</b>${titleOf(p)}${p.id === room.me ? ' <span class="tag me">나</span>' : ''}</td>
         <td>${r.r === 'win' ? '클리어!' : (+r.st || 0) + '스테이지 탈락'}</td><td class="n">❤ ${+r.lv || 0}</td></tr>`; }).join('')}</table>
       <div class="row center" style="margin-top:14px"><button class="big pink" data-act="tolobby">대기실로</button><button class="big" data-act="close">닫기</button></div></div>`);
     HAudio.sys('win');
@@ -277,11 +287,13 @@
         case 'claim': HAudio.sys('mission'); toast('보상 받음: ' + T.rewardText(e.m.rw)); break;
         case 'wave': HAudio.sys(e.boss ? 'boss' : 'wave'); if (e.boss) toast('보스 등장! ' + T.MONS[g.cur.mon].name); break;
         case 'special': HAudio.sys('boss'); break;
-        case 'win': case 'lose': HAudio.sys(e.t); showResult(); break;
-        case 'shiny': slotFx(e.i, '#fff6a8'); HAudio.sys('mission'); break;
+        case 'win': case 'lose': HAudio.sys(e.t); if (g.trueEnd) earn('crown'); if (g.o.mode && g.stage >= 100) earn('inf100'); showResult(); break;
+        case 'shiny': slotFx(e.i, '#fff6a8'); HAudio.sys('mission'); earn('shiny'); break;
+        case 'goldenSpawn': HAudio.sys('golden'); break;
+        case 'golden': HAudio.sys('golden'); earn('golden'); if (fx.length < 600) fx.push({ k: 'pop', x: e.x, y: e.y, r: 70, c: '#ffd34d', life: 0.6, t: 0 }); break;
         case 'hiddenOffer': if (modalKind !== 'result') showHiddenOffer(); break;
-        case 'hidden': slotFx(e.i, '#cfc8ff'); HAudio.sys('win'); flash = 0.6; flashCol = '120,60,220'; toast('검정 또잉이 탄생! (목숨 −10)'); break;
-        case 'secret': HAudio.sys('mission'); flash = 0.5; flashCol = '255,220,90'; toast('🎮 비밀 커맨드! 보석 +30'); break;
+        case 'hidden': earn('hidden'); slotFx(e.i, '#cfc8ff'); HAudio.sys('win'); flash = 0.6; flashCol = '120,60,220'; toast('검정 또잉이 탄생! (목숨 −10)'); break;
+        case 'secret': HAudio.sys('mission'); flash = 0.5; flashCol = '255,220,90'; earn('secret'); toast(e.k === 1 ? '🎮 또잉! 보석 +30' : '🎮 마또! 골드 +500'); break;
         case 'extra': HAudio.sys('boss'); flash = 0.8; flashCol = '200,40,200'; break;
       }
     }
@@ -359,12 +371,14 @@
     for (const e of g.en) {
       const sz = e.rad * 2.9, img = ART.mon(e.mon);
       if (e.special) glow(e.x, e.y, e.rad * 1.6, '#ffd34d');
+      if (e.golden) glow(e.x, e.y, e.rad * 1.9 + Math.sin(t * 10) * 4, '#ffd34d');
       if (e.boss && !boss) boss = e;
       // 걸을 때 통통 + 가는 방향 바라보기 (기절 중엔 멈춤)
       const nx = T.posAt(e.d + 3)[0], flip = nx < e.x - 0.5 ? -1 : 1, hop = e.stunT > 0 ? 0 : Math.sin(t * 11 + e.id * 1.7);
       c.save(); c.translate(e.x, e.y + sz * 0.36);
       c.scale(flip * (1 - hop * 0.04), 1 + hop * 0.06);
       if (e.stunT > 0) c.globalAlpha = 0.75;
+      if (e.golden) c.filter = 'sepia(1) saturate(4) hue-rotate(-12deg) brightness(1.15)';
       c.drawImage(img, -sz / 2, -sz * 0.9, sz, sz);
       c.restore();
       if (e.poT > 0) { c.fillStyle = 'rgba(79,209,168,.3)'; c.beginPath(); c.arc(e.x, e.y, e.rad, 0, 7); c.fill(); }
@@ -538,6 +552,17 @@
       <div class="row center"><button class="big pink" data-act="hiddenYes">예 (목숨 −10)</button><button class="big" data-act="close">아니요</button></div>
       <p class="muted">아니요를 눌러도 나중에 위쪽 [히든 열기] 버튼으로 열 수 있어요</p></div>`);
   }
+  // 칭호: 한 번 따면 이 브라우저에 계속 남고, 단체전 이름 옆에 표시 (보낼 땐 키만, 그림은 각자 목록에서)
+  const TITLES = { crown: ['👑', '진짜 엔딩'], hidden: ['🖤', '히든 개방'], shiny: ['✨', '반짝 또잉이'], golden: ['💰', '황금 사냥꾼'], secret: ['🎮', '비밀 커맨드'], inf100: ['🌌', '무한 100스테이지'] };
+  const myTitles = () => { try { return (JSON.parse(localStorage.getItem('mttd-titles')) || []).filter(k => TITLES[k]); } catch (e) { return []; } };
+  function earn(k) {
+    const my = myTitles(); if (my.includes(k) || g && g.o.test) return;
+    my.push(k); localStorage.setItem('mttd-titles', JSON.stringify(my));
+    toast(`칭호 획득: ${TITLES[k][0]} ${TITLES[k][1]}`); renderBest();
+    if (room) room.presence({ tt: my });
+  }
+  const titleOf = (p, plain) => { const ks = Array.isArray(p.tt) ? p.tt.filter(k => TITLES[k]) : []; return ks.length ? (plain ? ' ' : ' <span class="ttl">') + ks.map(k => TITLES[k][0]).join('') + (plain ? '' : '</span>') : ''; };
+
   // 무한 모드 최고 기록 (난이도별)
   const bests = () => { try { return JSON.parse(localStorage.getItem('mttd-best')) || {}; } catch (e) { return {}; } };
   function saveBest(diff, stage) {
@@ -547,8 +572,9 @@
     return { best: b[diff], isNew };
   }
   function renderBest() {
-    const b = bests(), ks = Object.keys(b).filter(k => T.DIFFS[k]);
-    $('bestLine').textContent = ks.length ? '무한 모드 최고 기록 · ' + ks.map(k => `${T.DIFFS[k].n} ${b[k]}스테이지`).join(' · ') : '';
+    const b = bests(), ks = Object.keys(b).filter(k => T.DIFFS[k]), my = myTitles();
+    $('bestLine').innerHTML = (ks.length ? '무한 모드 최고 기록 · ' + ks.map(k => `${T.DIFFS[k].n} ${b[k]}스테이지`).join(' · ') : '')
+      + (my.length ? `<div class="titles">내 칭호 ${my.map(k => `<span title="${TITLES[k][1]}">${TITLES[k][0]} ${TITLES[k][1]}</span>`).join(' ')}</div>` : '');
   }
   renderBest();
 
@@ -655,8 +681,20 @@
   $('modal').addEventListener('click', e => { if (e.target.id === 'modal' && modalKind !== 'result') closeModal(); });
 
   const KEYS = { KeyQ: 'draw', KeyE: 'draw10', KeyS: 'mergeAll', KeyR: 'auto', KeyD: 'same', KeyA: 'rand', KeyW: 'sell', KeyP: 'pause', Space: 'pause' };
+  const SECRETS = [[1, ['^KeyE', 'KeyH', 'KeyD', 'KeyL', 'KeyD']], [2, ['KeyA', 'KeyK', '^KeyE', 'KeyH']]]; // 1 또잉, 2 마또
+  let keyBuf = [];
+  // 비밀 커맨드를 치는 중이면(앞 2글자 이상 맞음) 그 키는 단축키로 안 씀
+  function secretKey(e) {
+    if (/^(Shift|Control|Alt|Meta)/.test(e.code)) return false;
+    keyBuf = keyBuf.concat((e.shiftKey ? '^' : '') + e.code).slice(-6);
+    for (const [k, seq] of SECRETS) // 완성된 커맨드 먼저 (마또 끝 '⇧E H'가 또잉 앞부분과 같아서)
+      if (keyBuf.slice(-seq.length).join() === seq.join()) { keyBuf = []; if (g && !g.over) T.secret(g, k); return true; }
+    return SECRETS.some(([, seq]) => { for (let n = 2; n < seq.length; n++) if (keyBuf.slice(-n).join() === seq.slice(0, n).join()) return true; return false; });
+  }
   document.addEventListener('keydown', e => {
     if (!g || (e.target.matches && e.target.matches('input,select,textarea')) || e.repeat && e.code !== 'KeyQ') return;
+    if (!modalKind && secretKey(e)) return;
+    if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return; // 조합키는 단축키 아님 (ㄸ = Shift+E)
     if (spect && room && !modalKind && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) { e.preventDefault(); spectCycle(e.code === 'ArrowLeft' ? -1 : 1); return; }
     if (e.code === 'Escape' && spect && !modalKind) { spect = false; return; }
     if (e.code === 'Escape') { if (modalKind && modalKind !== 'result') closeModal(); else sel = -1; renderPanels(); return; }

@@ -654,7 +654,9 @@
     for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; c.beginPath(); c.arc(x + Math.cos(a) * 2.6 * s, y + Math.sin(a) * 2.6 * s, 2 * s, 0, 7); c.fill(); }
     c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(x, y, 1.5 * s, 0, 7); c.fill();
   }
+  const lamps = [];
   function lantern(c, x, y) {
+    lamps.push([x, y - 14]);
     c.fillStyle = '#4a2f1c'; c.fillRect(x - 3, y - 10, 6, 34);
     const g = c.createRadialGradient(x, y - 14, 2, x, y - 14, 34); g.addColorStop(0, 'rgba(255,220,130,.75)'); g.addColorStop(1, 'rgba(255,200,100,0)');
     c.fillStyle = g; c.beginPath(); c.arc(x, y - 14, 34, 0, 7); c.fill();
@@ -669,6 +671,8 @@
     }
   }
 
+  // 실제 시각이 밤(22시~6시)이면 밤 맵. 주소에 ?night=1 / ?day=1 로 강제 가능
+  const NIGHT = /[?&]night=1/.test(location.search) || (!/[?&]day=1/.test(location.search) && (new Date().getHours() >= 22 || new Date().getHours() < 6));
   function map() {
     if (cache.map) return cache.map;
     const cv = mk(M.W, M.H), c = cv.getContext('2d'), { CW, CH, W, H } = M, R = rnd(20261128);
@@ -773,6 +777,13 @@
 
     // 9) 비네트
     { const g = c.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, W * 0.72); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,10,20,.45)'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
+    if (NIGHT) { // 밤 맵: 어둡게 덮고 등불·반딧불만 밝게
+      c.fillStyle = 'rgba(8,14,48,.58)'; c.fillRect(0, 0, W, H);
+      c.globalCompositeOperation = 'lighter';
+      for (const [x, y] of lamps) { const g = c.createRadialGradient(x, y, 4, x, y, 120); g.addColorStop(0, 'rgba(255,200,110,.55)'); g.addColorStop(1, 'rgba(255,170,80,0)'); c.fillStyle = g; c.fillRect(x - 120, y - 120, 240, 240); }
+      for (let i = 0; i < 70; i++) { const x = R() * W, y = R() * H, g = c.createRadialGradient(x, y, 0, x, y, 7); g.addColorStop(0, 'rgba(220,255,140,.9)'); g.addColorStop(1, 'rgba(220,255,140,0)'); c.fillStyle = g; c.fillRect(x - 7, y - 7, 14, 14); }
+      c.globalCompositeOperation = 'source-over';
+    }
     cache.map = cv;
     return cv;
   }

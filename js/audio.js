@@ -59,6 +59,8 @@
     lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.35, 'sawtooth', 0.05, null, i * 0.2)),
     error: () => tone(180, 0.12, 'square', 0.04),
     kill: () => tone(1200, 0.04, 'sine', 0.02, 1600),
+    pet: () => { tone(420, 0.12, 'sine', 0.08, 900); tone(900, 0.12, 'triangle', 0.04, 1400, 0.1); },
+    golden: () => [1319, 1568, 2093].forEach((f, i) => tone(f, 0.09, 'triangle', 0.05, null, i * 0.05)),
   };
   function sys(k) {
     if (!sfx() || !SYS[k]) return;
