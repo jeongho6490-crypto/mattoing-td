@@ -93,7 +93,7 @@
     '<b>🃏 웨이브 카드</b>: 보스 스테이지를 넘길 때마다 카드 3장 중 1장을 골라요. 일반·<span style="color:#8fc0ff">희귀</span>·<span style="color:#ffd34d">전설</span>·<span style="color:#d0a8ff">도박</span>(위험+보상) 등급이 있고, 보석 10으로 다시 뽑을 수 있어요(판당 3번). 같은 직업 카드 3장이면 세트 효과! 단체전에서는 관전 화면 아래 이모지로 <b>응원</b>을 보낼 수 있어요.',
     '<b>맵</b>은 3가지예요: 숲속 정원(기본), 지그재그 계곡(길 짧음·칸 많음), 등불 마을(칸 적음·등불 칸 늘 사거리 +10%). 판마다 <b>✨ 축복 칸</b> 3곳(공격력 +20%)이 생기고, 7스테이지마다 <b>🏪 떠돌이 상인</b>이 와서 골드로 물건을 팔아요(입구 옆 상인을 누르거나 위쪽 버튼).',
     '<b>보스 기술</b>: 보스마다 기술이 있어요(분열·소환·순간이동·흡혈·돌 껍질·블루스크린). 오른쪽 몬스터 정보에서 미리 확인하세요. <b>날씨</b>는 10스테이지마다 바뀌어요: 🌧️ 비 · 🌫️ 안개 · 🌬️ 바람 · ⛈️ 뇌우 · 🌨️ 눈(겨울).',
-    '<b>새 몬스터</b> (5스테이지부터 가끔): 🟢 분열 슬라임(잡으면 작게 두 번 갈라짐) · 🍄 치유 버섯(주변 몬스터 회복, 독에 걸리면 못 받음, 잡으면 +100골드) · 🌫️ 투명 유령(가끔 투명해져서 안 맞음, 잡으면 보석 +5). <b>🎣 등불 마을</b>에서는 연못을 누르면 스테이지마다 한 번 낚시를 할 수 있어요. 물고기 13종(달빛 오징어는 밤에만)은 도감에 모여요. <b>😡 복수 몬스터</b>: 놓친 몬스터는 다음 웨이브에 체력 1.5배로 다시 와요(💢 최대 3단계). 잡으면 보너스 골드! 위쪽 <b>🎨 버튼</b>으로 화면 테마(레트로·수채화·흑백 영화·네온)를 바꿀 수 있어요.',
+    '<b>새 몬스터</b> (5스테이지부터 가끔): 🟢 분열 슬라임(잡으면 작게 두 번 갈라짐) · 🍄 치유 버섯(주변 몬스터 회복, 독에 걸리면 못 받음, 잡으면 +100골드) · 🌫️ 투명 유령(가끔 투명해져서 안 맞음, 잡으면 보석 +5). <b>🎣 등불 마을</b>에서는 연못을 누르면 스테이지마다 한 번 낚시를 할 수 있어요. 물고기 13종(달빛 오징어는 밤에만)은 도감에 모여요. <b>😡 복수 몬스터</b>: 놓친 몬스터는 다음 웨이브에 체력 1.5배로 다시 와요(💢 최대 3단계). 잡으면 보너스 골드! 위쪽 <b>🎨 버튼</b>으로 화면 테마(수채화·네온)를 바꿀 수 있어요.',
     '사거리가 짧은 또잉이는 길 가까운 칸에, 긴 또잉이는 가운데 칸에 두면 좋아요.',
     '<b>밤(밤 10시~아침 6시)</b>에는 밤 맵이 돼요. 🏮 등불 근처 칸은 사거리 +10%, 🌕 보스는 체력 +25% 대신 선택시민 2번, 🦉 반딧불 유령(등불이나 마우스 불빛 근처에서만 잘 보임)은 보석 +10, ⭐ 별똥별을 누르면 보석 +5 (한 판에 5개면 소원!). 밤 12시 정각엔 무언가 나타나요…',
     '<b>조작</b>: 클릭 = 선택, 끌기 = 자리 바꾸기 · <kbd>Q</kbd> 뽑기 · <kbd>E</kbd> 10번 뽑기 · <kbd>D</kbd> 같은 합성 · <kbd>A</kbd> 랜덤 합성 · <kbd>W</kbd> 판매 · <kbd>S</kbd> 한꺼번에 합성 · <kbd>R</kbd> 자동 합성 · <kbd>P</kbd> 일시정지 · <kbd>Esc</kbd> 선택 해제',
@@ -646,17 +646,18 @@
     themeFx(c, t);
   }
 
-  // 🎨 화면 테마: 색은 CSS 필터(#cv[data-theme]), 픽셀·종이결·필름 잡티는 여기서 덧그림
-  const THEMES = [['', '기본'], ['retro', '레트로'], ['water', '수채화'], ['noir', '흑백 영화'], ['neon', '네온']];
+  // 🎨 화면 테마: 색은 CSS 필터(#cv[data-theme]), 종이결·네온 빛 번짐은 여기서 덧그림
+  const THEMES = [['', '기본'], ['water', '수채화'], ['neon', '네온']];
   let theme = Math.max(0, THEMES.findIndex(x => x[0] === localStorage.getItem('mttd-theme')));
   function setTheme(i) {
     theme = i; cv.dataset.theme = THEMES[i][0]; localStorage.setItem('mttd-theme', THEMES[i][0]);
     if (!i) return;
     let used; try { used = JSON.parse(localStorage.getItem('mttd-themes-used')) || []; } catch (e) { used = []; }
-    if (!used.includes(i)) { used.push(i); localStorage.setItem('mttd-themes-used', JSON.stringify(used)); }
-    if (used.length >= 4) earn('painter');
+    used = used.filter(k => THEMES.some(x => x[0] === k)); // 테마 이름으로 저장 (예전 번호 기록은 버림)
+    if (!used.includes(THEMES[i][0])) { used.push(THEMES[i][0]); localStorage.setItem('mttd-themes-used', JSON.stringify(used)); }
+    if (used.length >= THEMES.length - 1) earn('painter');
   }
-  const off = document.createElement('canvas'), PX = 5; // 레트로: 1/5로 줄였다가 그대로 키움
+  const off = document.createElement('canvas'), PX = 5; // 네온 빛 번짐: 1/5로 줄였다가 키움
   off.width = Math.ceil(T.W / PX); off.height = Math.ceil(T.H / PX);
   let paper = null;
   function neonBg(c, t) { // 네온: 맵은 어둡게, 길과 칸은 빛나는 선으로 (또잉이·몬스터는 그 위에 원래 색)
@@ -671,11 +672,7 @@
   }
   function themeFx(c, t) {
     const k = THEMES[theme][0];
-    if (k === 'retro') {
-      const o = off.getContext('2d'); o.imageSmoothingEnabled = true; o.clearRect(0, 0, off.width, off.height); o.drawImage(cv, 0, 0, off.width, off.height);
-      c.imageSmoothingEnabled = false; c.drawImage(off, 0, 0, off.width, off.height, 0, 0, off.width * PX, off.height * PX); c.imageSmoothingEnabled = true;
-      c.fillStyle = 'rgba(0,0,0,.12)'; for (let y = 0; y < T.H; y += PX * 2) c.fillRect(0, y, T.W, 2); // 주사선
-    } else if (k === 'water') {
+    if (k === 'water') {
       if (!paper) { // 종이결: 한 번만 만들어 둠
         paper = document.createElement('canvas'); paper.width = T.W; paper.height = T.H; const p = paper.getContext('2d');
         p.fillStyle = '#fff'; p.fillRect(0, 0, T.W, T.H);
@@ -687,11 +684,6 @@
       const o = off.getContext('2d'); o.clearRect(0, 0, off.width, off.height); o.drawImage(cv, 0, 0, off.width, off.height);
       c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.4; c.drawImage(off, 0, 0, off.width, off.height, 0, 0, off.width * PX, off.height * PX);
       c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
-    } else if (k === 'noir') {
-      c.fillStyle = 'rgba(255,255,255,.08)'; for (let n = 0; n < 260; n++) c.fillRect(Math.random() * T.W, Math.random() * T.H, 2, 2); // 필름 잡티
-      if (Math.random() < 0.08) { c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(Math.random() * T.W, 0, 2, T.H); } // 가끔 세로 긁힘
-      const v = c.createRadialGradient(T.W / 2, T.H / 2, T.H * 0.4, T.W / 2, T.H / 2, T.W * 0.65); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(0,0,0,${0.55 + Math.sin(t * 20) * 0.03})`);
-      c.fillStyle = v; c.fillRect(0, 0, T.W, T.H);
     }
   }
   cv.dataset.theme = THEMES[theme][0]; // 시작할 땐 칭호 검사 없이 (칭호 목록이 아래에서 정의됨)
@@ -984,7 +976,7 @@
     xmas: ['🎄', '메리 또잉마스', '크리스마스(12/24~25)에 1판'], santa: ['🎅', '산타 도우미', '모든 판 합쳐 선물상자 몬스터 10개 열기 (크리스마스)'],
     dexU: ['🧑‍🔬', '또잉이 박사', '도감의 또잉이 50칸 모두 채우기'], dexM: ['🔬', '몬스터 박사', '도감의 일반 몬스터 60종 모두 잡기'],
     fullBus: ['👥', '만원 버스', '5명 이상 단체전 1판 끝까지'], silver: ['🥈', '아깝다', '단체전 최종 순위 2등 3번'], host5: ['🎤', '방장님', '방을 만들어 단체전 5판 끝까지'],
-    goldFish: ['🐟', '황금 낚시꾼', '등불 마을 연못에서 황금 물고기나 아기 고래 낚기'], grudge3: ['😤', '앙금 청산', '3단계(💢💢💢) 복수 몬스터 처치'], painter: ['🖌️', '화가', '화면 테마 4가지 모두 써 보기'],
+    goldFish: ['🐟', '황금 낚시꾼', '등불 마을 연못에서 황금 물고기나 아기 고래 낚기'], grudge3: ['😤', '앙금 청산', '3단계(💢💢💢) 복수 몬스터 처치'], painter: ['🖌️', '화가', '화면 테마(수채화·네온) 모두 써 보기'],
     dexF: ['🎣', '물고기 박사', '도감의 낚시 13종 모두 낚기 (달빛 오징어는 밤에만)'],
   };
   const NM_TIER = n => n >= 35 ? 4 : n >= 25 ? 3 : n >= 15 ? 2 : n >= 5 ? 1 : 0; // 칭호 개수 → 이름 색 (동·은·금·무지개)
