@@ -118,11 +118,9 @@
     const msg = $('netMsg');
     msg.textContent = kind === 'create' ? '방 만드는 중…' : '입장하는 중…';
     try {
-      if (kind === 'create') room = await MTTD_ROOM.host({ n: nick(), h: 1, ph: 'lobby', sn: 1, opt: cleanOpt(readOpt('o')), gn: 0 });
+      if (kind === 'create') room = await MTTD_ROOM.host({ n: nick(), h: 1, ph: 'lobby', opt: cleanOpt(readOpt('o')), gn: 0 });
       else {
-        room = await MTTD_ROOM.join($('oCode').value, { n: nick(), ph: 'lobby', sn: 1 });
-        const used = Object.entries(room.all).filter(([id]) => id !== room.me).map(([, p]) => +p.sn);
-        room.presence({ sn: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].find(s => !used.includes(s)) || 1 });
+        room = await MTTD_ROOM.join($('oCode').value, { n: nick(), ph: 'lobby' });
         const H = hostP(); seenGn = H ? H.gn : 0; // 이미 시작된 판에는 끼지 않고 순위만 봄
       }
       localStorage.setItem('mttd-nick', $('oNick').value.trim());
@@ -140,8 +138,9 @@
       return;
     }
     const H = hostP();
-    if (!room.isHost && H && H.ph === 'play' && H.gn !== seenGn && shown('scLobby')) { seenGn = H.gn; start(false, H.opt, +myP().sn); }
+    if (!room.isHost && H && H.ph === 'play' && H.gn !== seenGn && shown('scLobby')) { seenGn = H.gn; start(false, H.opt, +(H.seats && H.seats[room.me]) || randSeat()); }
   }
+  const randSeat = () => 1 + Math.floor(Math.random() * 10);
   function toLobby() {
     g = null; closeModal(); HAudio.setBgm('off');
     room.presence({ ph: 'lobby', u: '', e: '' });
@@ -151,20 +150,15 @@
   }
   function rankHtml() {
     return ranked().map((p, i) => `<li data-act="watch" data-id="${esc(p.id)}" class="${p.id === watchId ? 'cur' : ''}"><b>${i + 1}</b> ${esc(p.n)}${p.id === room.me ? ' <span class="tag me">나</span>' : ''}
-      <span class="muted">${p.ph === 'play' ? `${+p.st || 0}스테이지 ❤${+p.lv || 0}` : p.ph === 'lobby' ? '대기 중' : `${PH[p.ph] || ''} ${+p.st || 0}스테이지`}</span></li>`).join('');
+      <span class="muted">${+p.sn >= 1 && +p.sn <= 10 && p.ph !== 'lobby' ? T.JOBS[T.seatJob(+p.sn)].n + ' · ' : ''}${p.ph === 'play' ? `${+p.st || 0}스테이지 ❤${+p.lv || 0}` : p.ph === 'lobby' ? '대기 중' : `${PH[p.ph] || ''} ${+p.st || 0}스테이지`}</span></li>`).join('');
   }
   function renderLobby() {
     const me = myP(), host = room.isHost, H = hostP();
     if (!host && H && H.opt) writeOpt('l', H.opt, true);
     $('lbSetNote').textContent = host ? '방장만 바꿀 수 있어요' : '방장이 정해요';
-    const ps = Object.entries(room.all).sort((a, b) => (+a[1].sn || 0) - (+b[1].sn || 0));
+    const ps = Object.entries(room.all).sort((a, b) => !!b[1].h - !!a[1].h);
     $('lbCount').textContent = ps.length + '/' + MTTD_ROOM.MAX;
-    setH($('lbList'), ps.map(([id, p]) => `<li>자리 ${+p.sn || '?'} · <b>${esc(p.n)}</b>${p.h ? ' <span class="tag">방장</span>' : ''}${id === room.me ? ' <span class="tag me">나</span>' : ''} <span class="muted">${PH[p.ph] || ''}</span></li>`).join(''));
-    setH($('lbSeat'), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(s => {
-      const o = ps.find(([id, p]) => id !== room.me && +p.sn === s);
-      return `<option value="${s}"${+me.sn === s ? ' selected' : ''}${o ? ' disabled' : ''}>${s}번${o ? ' (' + esc(o[1].n) + ')' : ''}</option>`;
-    }).join(''));
-    $('lbSeatJob').textContent = '→ 자리 미션 직업: ' + T.JOBS[T.seatJob(+me.sn || 1)].n;
+    setH($('lbList'), ps.map(([id, p]) => `<li><b>${esc(p.n)}</b>${p.h ? ' <span class="tag">방장</span>' : ''}${id === room.me ? ' <span class="tag me">나</span>' : ''} <span class="muted">${PH[p.ph] || ''}</span></li>`).join(''));
     $('lbStart').classList.toggle('hidden', !host); $('lbWait').classList.toggle('hidden', host);
     const playing = ps.some(([, p]) => p.ph && p.ph !== 'lobby');
     $('lbWatch').classList.toggle('hidden', !playing);
@@ -224,7 +218,7 @@
     if (room) {
       if (g && now - lastPres > 600) { // 내 상태는 최대 0.6초마다, 바뀐 값만 나감
         lastPres = now;
-        room.presence(Object.assign({ ph: g.over ? (g.over === 'win' ? 'won' : 'dead') : 'play', st: g.stage, lv: g.lives, gd: Math.round(g.gold) }, T.snap(g)));
+        room.presence(Object.assign({ ph: g.over ? (g.over === 'win' ? 'won' : 'dead') : 'play', sn: g.o.seat, st: g.stage, lv: g.lives, gd: Math.round(g.gold) }, T.snap(g)));
       }
       if (now - lastWatch > 120) { lastWatch = now; renderRoom(); }
     }
@@ -516,11 +510,13 @@
       case 'copyCode': navigator.clipboard.writeText(room.code).then(() => { $('lbCode').textContent = room.code + ' ✔'; setTimeout(() => room && ($('lbCode').textContent = room.code), 1200); }, () => { }); return;
       case 'leave': return toStart();
       case 'tolobby': return toLobby();
-      case 'mstart': {
+      case 'mstart': { // 시작할 때 참가자 모두에게 1~10번 자리를 겹치지 않게 무작위로 나눔
         if (!room.isHost) return;
-        const o = cleanOpt(readOpt('l'));
-        room.presence({ opt: o, gn: (+myP().gn || 0) + 1, ph: 'play' });
-        return start(false, o, +myP().sn);
+        const o = cleanOpt(readOpt('l')), pool = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], seats = {};
+        for (let i = pool.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [pool[i], pool[k]] = [pool[k], pool[i]]; }
+        Object.keys(room.all).forEach((id, i) => { seats[id] = pool[i % 10]; });
+        room.presence({ opt: o, seats, gn: (+myP().gn || 0) + 1, ph: 'play' });
+        return start(false, o, seats[room.me]);
       }
       case 'watch': watchId = d.id; watchPicked = true; lastWatch = 0; return;
       case 'watchBig': openModal('watch', `<h2>관전</h2><canvas id="bigWatchCv" width="1445" height="1086" style="width:100%;border-radius:12px"></canvas><div class="row" style="margin-top:10px"><button data-act="close">닫기</button></div>`); lastWatch = 0; return;
@@ -570,7 +566,6 @@
   });
   $('gSpeed').addEventListener('change', e => { if (g) g.speed = +e.target.value; });
   $('lbSetup').addEventListener('change', () => { if (room && room.isHost) room.presence({ opt: cleanOpt(readOpt('l')) }); });
-  $('lbSeat').addEventListener('change', e => { if (room) room.presence({ sn: +e.target.value }); });
   $('oCode').addEventListener('keydown', e => { if (e.key === 'Enter') netGo('join'); });
   $('modal').addEventListener('click', e => { if (e.target.id === 'modal' && modalKind !== 'result') closeModal(); });
 
