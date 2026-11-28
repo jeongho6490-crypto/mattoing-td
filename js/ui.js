@@ -83,7 +83,8 @@
 
   const showScreen = id => ['scStart', 'scLobby', 'scGame'].forEach(s => $(s).classList.toggle('hidden', s !== id));
   const shown = id => !$(id).classList.contains('hidden');
-  const nick = () => ($('oNick').value.trim() || '또잉이').slice(0, 8);
+  // 닉네임을 비우면 '또잉이+숫자 2개'로 (여럿이 비워도 구분되게)
+  const nick = () => { const el = $('oNick'); if (!el.value.trim()) el.value = '또잉이' + (10 + Math.floor(Math.random() * 90)); return el.value.trim().slice(0, 8); };
 
   function start(test, opt, seat) {
     HAudio.init();
