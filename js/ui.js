@@ -11,7 +11,7 @@
   const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'K' : Math.round(n).toLocaleString();
   const pct = v => Math.round(v * 100) + '%';
   const mmss = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-  const gName = (j, G) => G === 6 ? '히든 · 검정 또잉이' : T.GRADES[G].n + ' ' + T.JOBS[j].n;
+  const gName = (j, G) => G === 6 ? '히든 · 검정 또잉이' : G === 7 ? '히든 · 무지개 또잉이' : T.GRADES[G].n + ' ' + T.JOBS[j].n;
   const urls = {};
   const uimg = (j, G) => urls[j + '_' + G] || (urls[j + '_' + G] = ART.unit(j, G).toDataURL());
   const mimg = id => urls['m' + id] || (urls['m' + id] = ART.mon(id).toDataURL());
@@ -19,6 +19,26 @@
   const SLOT_AT = {};
   T.SLOTS.forEach(([x, y], i) => { SLOT_AT[Math.floor(x / M.CW) + ',' + Math.floor(y / M.CH)] = i; });
 
+  let star = null, starT = 0; // 밤 별똥별 (화면 시간)
+  let mouse = null; const TORCH_R = 150; // 밤 마우스 불빛
+  const FORCE_SLEEPY = /[?&]sleepy=1/.test(location.search); // 확인용 (이때는 모닝콜 횟수 안 셈)
+  // 새벽 2~5시 밤 맵: 4초마다 9칸에 1칸꼴로 또잉이가 졸아요. 깨운 칸은 그 4초 동안 깨어 있음
+  const woke = {}, wokeFx = {};
+  const sleepyNow = () => g && g.night && (FORCE_SLEEPY || (h => h >= 2 && h < 5)(new Date().getHours()));
+  const isAsleep = (i, u, t) => sleepyNow() && u.g < 6 && (i + Math.floor(t / 4)) % 9 === 0 && woke[i] !== Math.floor(t / 4);
+  function wake(i) {
+    const t = performance.now() / 1000, u = g.slots[i];
+    if (!u || !isAsleep(i, u, t)) return;
+    woke[i] = Math.floor(t / 4); wokeFx[i] = t; HAudio.sys('pet');
+    if (FORCE_SLEEPY || g.o.test) return;
+    const n = +(localStorage.getItem('mttd-wakes') || 0) + 1; localStorage.setItem('mttd-wakes', n);
+    if (n >= 10) earn('wake');
+  }
+  // 하늘 별: 잔디밭 바깥(숲 위)에만, 고정 위치
+  const SKY = []; for (let k = 0, s = 7; SKY.length < 60 && k < 2000; k++) {
+    s = (s * 1664525 + 1013904223) >>> 0; const x = (s % 10000) / 10000 * T.W; s = (s * 1664525 + 1013904223) >>> 0; const y = (s % 10000) / 10000 * T.H;
+    if (x < M.CW - 10 || x > M.CW * 16 + 10 || y < M.CH - 10 || y > M.CH * 12 + 10) SKY.push([x, y, k]);
+  }
   let g = null, paused = false, sel = -1, drag = null, fx = [], modalKind = null, lastPicks = 0, misTab = 'combo', flash = 0, flashCol = '255,60,80';
   const bounce = {};
 
@@ -30,7 +50,7 @@
   // 칩으로 고르고, 골드·대기·체력은 직접 입력도 됨. 값은 각 항목의 input(#px-k)에 들어 있음
   const PRESET = {
     speed: T.SPEEDS.map(s => [s, 'x' + s]), diff: T.DIFFS.map((d, i) => [i, d.n, `체력 ×${d.m} · 속도 ×${d.spd} · ${d.st}스테이지`]),
-    mode: [[0, '일반'], [1, '무한', '목숨이 0이 될 때까지 계속. 60스테이지 이후에도 몬스터가 계속 강해져요']],
+    mode: [[0, '일반'], [1, '무한', '목숨 99로 시작해 0이 될 때까지 계속. 60스테이지 이후에도 몬스터가 계속 강해져요']],
     gold0: [300, 600, 1000, 2000], goldStage: [100, 200, 300, 500], wait: [5, 10, 15, 30, 60], hpPct: [50, 100, 150, 200, 300],
   };
   const optFields = px => OPTF.map(([k, n, a, b, d]) => `<div class="opt"><div class="opt-name">${n}</div><div class="chips">
@@ -62,19 +82,21 @@
     '같은 등급이면 직업이 달라도 <b>3마리</b>를 <b>랜덤 합성</b>할 수 있어요. 10% 확률로 두 등급이 올라요.',
     '골드는 몬스터를 잡아서가 아니라 <b>웨이브의 몬스터를 모두 정리한 순간</b> 들어와요. 그래서 다음 웨이브 전에 뽑기와 합성을 해요. 시작 골드와 스테이지당 골드는 왼쪽에서 바꿀 수 있어요.',
     '다음 웨이브 타이머는 <b>이전 웨이브가 모두 사라진 뒤</b>에 흘러요. 대기 시간은 화면에 보이는 초 기준이라 배속과 상관없어요.',
-    '몬스터는 왼쪽 위 <b>나무 문</b>으로 들어와 나선 길을 돌아 <b>가운데 제단</b>으로 빠져나가요. 빠져나가면 목숨이 줄어요(보스는 10). 목숨은 50이에요. 난이도가 어려울수록 몬스터 체력이 많고 조금씩 더 빨라요.',
+    '몬스터는 왼쪽 위 <b>나무 문</b>으로 들어와 나선 길을 돌아 <b>가운데 제단</b>으로 빠져나가요. 빠져나가면 목숨이 줄어요(보스는 10). 목숨은 50이에요(무한 모드는 99). 난이도가 어려울수록 몬스터 체력이 많고 조금씩 더 빨라요.',
     '10스테이지마다 <b>보스</b>가 나와요. 잡으면 <b>선택시민</b>으로 원하는 직업을 골라 받아요. 마지막 스테이지(기본 60, 나이트메어 70, 익스트림 80)까지 막으면 승리, 마지막 보스를 놓치면 바로 탈락이에요.',
     '몬스터마다 <b>특성</b>이 있어요(질주, 거구, 보호막, 재생, 장갑, 회피, 분노, 분열, 무리). 게임 중 오른쪽 몬스터 정보에서 확인하세요.',
     '<b>직업 강화</b>: 보석으로 직업마다 공격력과 고유 능력을 올려요. 그 직업 전체(앞으로 뽑을 것 포함)에 적용되고 되돌릴 수 없어요.',
     '<b>유니크·레전더리</b> 또잉이는 직업마다 전용 능력이 생겨요. 사거리가 늘고 공격 방식이 강해져요.',
     '<b>특수보스</b>는 원할 때 불러서 잡으면 골드를 줘요. 놓쳐도 목숨은 안 깎여요.',
     '사거리가 짧은 또잉이는 길 가까운 칸에, 긴 또잉이는 가운데 칸에 두면 좋아요.',
+    '<b>밤(밤 10시~아침 6시)</b>에는 밤 맵이 돼요. 🏮 등불 근처 칸은 사거리 +10%, 🌕 보스는 체력 +25% 대신 선택시민 2번, 🦉 반딧불 유령(등불이나 마우스 불빛 근처에서만 잘 보임)은 보석 +10, ⭐ 별똥별을 누르면 보석 +5 (한 판에 5개면 소원!). 밤 12시 정각엔 무언가 나타나요…',
     '<b>조작</b>: 클릭 = 선택, 끌기 = 자리 바꾸기 · <kbd>Q</kbd> 뽑기 · <kbd>E</kbd> 10번 뽑기 · <kbd>D</kbd> 같은 합성 · <kbd>A</kbd> 랜덤 합성 · <kbd>W</kbd> 판매 · <kbd>S</kbd> 한꺼번에 합성 · <kbd>R</kbd> 자동 합성 · <kbd>P</kbd> 일시정지 · <kbd>Esc</kbd> 선택 해제',
   ].map(t => `<li>${t}</li>`).join('');
   $('helpStart').innerHTML = HELP;
 
   // 퍼레이드 또잉이를 누르면 크게 점프 + 하트 + 소리 (쓰다듬기)
   const petT = {};
+  let pets = 0; // 이번 접속에서 쓰다듬은 횟수 (숨은 미션 '쓰담쓰담')
   const paradeX = (now, k) => ((now * 0.05 + k * 110) % 1100) - 90;
   function parade(now) {
     pc.clearRect(0, 0, 960, 130);
@@ -89,7 +111,13 @@
   $('parade').addEventListener('pointerdown', e => {
     HAudio.init();
     const r = $('parade').getBoundingClientRect(), x = (e.clientX - r.left) * 960 / r.width, now = performance.now();
-    for (let k = 0; k < 10; k++) { const px = paradeX(now, k); if (x >= px + 10 && x <= px + 86) { petT[k] = now; HAudio.sys('pet'); break; } }
+    for (let k = 0; k < 10; k++) {
+      const px = paradeX(now, k); if (x < px + 10 || x > px + 86) continue;
+      petT[k] = now; HAudio.sys('pet'); pets++;
+      const tot = +(localStorage.getItem('mttd-pets') || 0) + 1; localStorage.setItem('mttd-pets', tot);
+      if (tot >= 30) earn('pet');
+      break;
+    }
   });
 
   const showScreen = id => ['scStart', 'scLobby', 'scGame'].forEach(s => $(s).classList.toggle('hidden', s !== id));
@@ -100,7 +128,9 @@
   function start(test, opt, seat) {
     HAudio.init();
     localStorage.setItem('mttd-nick', $('oNick').value.trim());
-    g = T.create(Object.assign(cleanOpt(opt || readOpt('o')), { test, seat: seat ? Math.max(1, Math.min(10, seat | 0)) : 0 }));
+    g = T.create(Object.assign(cleanOpt(opt || readOpt('o')), { test, seat: seat ? Math.max(1, Math.min(10, seat | 0)) : 0, night: ART.NIGHT }));
+    g.pets = pets; g.cumK = g.cumD = 0; star = null; starT = 20 + Math.random() * 40;
+    earn('newbie'); if (ART.NIGHT) earn('night');
     sel = -1; fx = []; paused = false; lastPicks = 0; flash = 0; misTab = 'combo';
     $('gSpeed').value = g.speed;
     showScreen('scGame');
@@ -109,7 +139,7 @@
     if (room) $('rpCode').textContent = '방 ' + room.code;
     if (test) buildTest();
     closeModal(); renderPanels();
-    HAudio.setBgm('normal');
+    HAudio.setBgm(g.night ? 'night' : 'normal');
     spect = false;
     if (room) room.presence({ pg: room.isHost ? +myP().gn : seenGn, res: null }); // 이번 판 번호 + 결과 초기화
   }
@@ -170,7 +200,7 @@
     const me = myP(), host = room.isHost, H = hostP();
     if (!host && H && H.opt) writeOpt('l', H.opt, true);
     $('lbSetNote').textContent = host ? '방장만 바꿀 수 있어요' : '방장이 정해요';
-    const ps = Object.entries(room.all).sort((a, b) => !!b[1].h - !!a[1].h);
+    const ps = Object.entries(room.all).sort((a, b) => ttl(b[1]).length - ttl(a[1]).length || !!b[1].h - !!a[1].h);
     $('lbCount').textContent = ps.length + '/' + MTTD_ROOM.MAX;
     setH($('lbList'), ps.map(([id, p]) => `<li><b>${esc(p.n)}</b>${titleOf(p)}${p.h ? ' <span class="tag">방장</span>' : ''}${id === room.me ? ' <span class="tag me">나</span>' : ''} <span class="muted">${PH[p.ph] || ''}</span></li>`).join(''));
     $('lbStart').classList.toggle('hidden', !host); $('lbWait').classList.toggle('hidden', host);
@@ -199,7 +229,7 @@
     if (p) {
       const { units, en } = T.unsnap({ u: typeof p.u === 'string' ? p.u.slice(0, T.NS) : '', e: typeof p.e === 'string' ? p.e.slice(0, 400) : '' });
       units.forEach((u, i) => {
-        if (!u || !(u.j >= 0 && u.j < 8 && u.g >= 0 && u.g < 7)) return;
+        if (!u || !(u.j >= 0 && u.j < 8 && u.g >= 0 && u.g < 8)) return;
         const [x, y] = T.SLOTS[i]; c.drawImage(ART.unit(u.j, u.g), x - 42, y - 45, 84, 84);
       });
       for (const e of en) {
@@ -236,6 +266,7 @@
     if (ps.length < 2 || finalShown === pg || !ps.every(resOf)) return;
     // 동점이면 더 오래 버틴 사람, 그래도 같으면 ID 순 → 모두에게 같은 순위
     finalShown = pg; showFinal(ps.sort((a, b) => finalScore(b) - finalScore(a) || (+resOf(b).t || 0) - (+resOf(a).t || 0) || (a.id < b.id ? -1 : 1)));
+    if (ps[0].id === room.me) earn('first');
   }
   function showFinal(ps) {
     const medal = ['🥇', '🥈', '🥉'];
@@ -257,6 +288,15 @@
         if (n >= 500) acc = 0;
       }
       handleEvents(now);
+      if (g.night && !paused && !g.over && !g.st.midnight) { const d = new Date(); if (d.getHours() === 0 && d.getMinutes() === 0) T.midnight(g); }
+      if (g.night && !paused && !g.over && !spect) {
+        if (star && (star.t += dt) > star.life) star = null;
+        if (!star && (starT -= dt) <= 0) { // 40~90초마다 한 번, 위쪽에서 비스듬히
+          starT = 40 + Math.random() * 50;
+          const x0 = 200 + Math.random() * (T.W - 400), dir = Math.random() < 0.5 ? -1 : 1;
+          star = { x0, y0: 40 + Math.random() * 200, dx: dir * 520, dy: 300, t: 0, life: 2.2 };
+        }
+      }
       if (spect && room) { // 관전 중: 큰 화면에 다른 사람 판
         if (now - (loop.s || 0) > 100) { loop.s = now; drawBoard(cv, room.all[watchTarget()]); spectBar(); }
       } else render(dt, now / 1000);
@@ -282,23 +322,32 @@
         case 'toast': toast(e.msg); break;
         case 'draw': HAudio.sys('draw'); slotFx(e.i, '#ffffff'); break;
         case 'merge': if (!e.quiet) HAudio.sys('merge'); if (e.i != null) slotFx(e.i, T.GRADES[e.G].c); break;
-        case 'sell': case 'up': case 'clear': HAudio.sys(e.t); break;
+        case 'sell': case 'up': HAudio.sys(e.t); break;
+        case 'clear': HAudio.sys('clear'); addCum(); if (g.o.mode) { if (g.stage >= 50) earn('inf50'); if (g.stage >= 100) earn('inf100'); if (g.stage >= 150) earn('inf150'); } break;
+        case 'ghost': HAudio.sys('golden'); if (fx.length < 600) fx.push({ k: 'pop', x: e.x, y: e.y, r: 60, c: '#d6ff8c', life: 0.6, t: 0 }); break;
+        case 'star': HAudio.sys('star'); if (!g.o.test) { const n = +(localStorage.getItem('mttd-stars') || 0) + 1; localStorage.setItem('mttd-stars', n); if (n >= 20) earn('starHunter'); } break;
+        case 'wish': HAudio.sys('win'); flash = 0.6; flashCol = '255,246,176'; break;
+        case 'midnight': HAudio.sys('win'); flash = 0.7; flashCol = '120,80,220'; earn('midnight'); break;
+        case 'jackpot': HAudio.sys('win'); flash = 0.7; flashCol = '255,215,80'; break;
+        case 'rainbow': HAudio.sys('win'); flash = 0.7; flashCol = '255,150,230'; slotFx(e.i, '#ff9ee8'); break;
+        case 'fake': HAudio.sys('golden'); if (fx.length < 600) fx.push({ k: 'pop', x: e.x, y: e.y, r: 70, c: '#ff8fb1', life: 0.6, t: 0 }); break;
+        case 'shadow': HAudio.sys('win'); flash = 0.8; flashCol = '90,40,160'; earn('shadow'); break;
         case 'mission': HAudio.sys('draw'); break;
-        case 'claim': HAudio.sys('mission'); toast('보상 받음: ' + T.rewardText(e.m.rw)); break;
+        case 'claim': HAudio.sys('mission'); toast('보상 받음: ' + T.rewardText(e.m.rw)); if (Object.keys(g.mdone).length >= 50) earn('mis50'); break;
         case 'wave': HAudio.sys(e.boss ? 'boss' : 'wave'); if (e.boss) toast('보스 등장! ' + T.MONS[g.cur.mon].name); break;
         case 'special': HAudio.sys('boss'); break;
-        case 'win': case 'lose': HAudio.sys(e.t); if (g.trueEnd) earn('crown'); if (g.o.mode && g.stage >= 100) earn('inf100'); showResult(); break;
-        case 'shiny': slotFx(e.i, '#fff6a8'); HAudio.sys('mission'); earn('shiny'); break;
+        case 'win': case 'lose': HAudio.sys(e.t); endTitles(); showResult(); break;
+        case 'shiny': slotFx(e.i, '#fff6a8'); HAudio.sys('mission'); earn('shiny'); if (g.st.golden) earn('lucky'); break;
         case 'goldenSpawn': HAudio.sys('golden'); break;
-        case 'golden': HAudio.sys('golden'); earn('golden'); if (fx.length < 600) fx.push({ k: 'pop', x: e.x, y: e.y, r: 70, c: '#ffd34d', life: 0.6, t: 0 }); break;
+        case 'golden': HAudio.sys('golden'); earn('golden'); if (g.st.shiny) earn('lucky'); if (fx.length < 600) fx.push({ k: 'pop', x: e.x, y: e.y, r: 70, c: '#ffd34d', life: 0.6, t: 0 }); break;
         case 'hiddenOffer': if (modalKind !== 'result') showHiddenOffer(); break;
         case 'hidden': earn('hidden'); slotFx(e.i, '#cfc8ff'); HAudio.sys('win'); flash = 0.6; flashCol = '120,60,220'; toast(`검정 또잉이 탄생! (목숨 −${T.hidCost(g)})`); break;
-        case 'secret': HAudio.sys('mission'); flash = 0.5; flashCol = '255,220,90'; earn('secret'); toast(e.k === 1 ? '🎮 또잉! 보석 +30' : '🎮 마또! 골드 +500'); break;
+        case 'secret': HAudio.sys('mission'); flash = 0.5; flashCol = '255,220,90'; earn('secret'); toast({ 1: '🎮 또잉! 보석 +30', 2: '🎮 마또! 골드 +500', 4: '🎮 랜타디! 공짜 뽑기 10번', 8: '🎮 보스! 특수보스 대기시간 초기화' }[e.k]); break;
         case 'extra': HAudio.sys('boss'); flash = 0.8; flashCol = '200,40,200'; break;
       }
     }
     g.ev.length = 0;
-    HAudio.setBgm(g.over ? 'off' : g.en.some(e => e.boss) ? 'boss' : 'normal');
+    HAudio.setBgm(g.over ? 'off' : g.en.some(e => e.boss) ? 'boss' : g.night ? 'night' : 'normal');
     if (g.picks.length > lastPicks && !modalKind) showPicks();
     lastPicks = g.picks.length;
   }
@@ -335,15 +384,28 @@
     glow(M.PATH[0][0], 26, 40 + Math.sin(t * 3) * 4, '#ff5a6e');
     glow(M.EXIT[0], M.EXIT[1], 44 + Math.sin(t * 3 + 1) * 5, '#5ab4ff');
 
+    if (g.night) { // 🌌 하늘: 반짝이는 별 + 밤 10시→아침 6시 동안 오른쪽에서 왼쪽으로 가는 달
+      for (const [x, y, p] of SKY) { c.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(t * 1.3 + p)); c.fillStyle = '#fffbe0'; c.fillRect(x - 1.5, y - 1.5, 3, 3); }
+      c.globalAlpha = 1;
+      const d = new Date(), f = Math.max(0, Math.min(1, ((d.getHours() + d.getMinutes() / 60 - 22 + 24) % 24) / 8));
+      const mx = T.W - 110 - f * (T.W - 300), my = 52 - Math.sin(f * Math.PI) * 16;
+      glow(mx, my, 80, 'rgba(255,248,210,.35)');
+      c.fillStyle = '#fff7d6'; c.beginPath(); c.arc(mx, my, 30, 0, 7); c.fill();
+      c.fillStyle = 'rgba(200,190,150,.45)'; for (const [ox, oy, r] of [[-9, -6, 6], [8, 7, 4.5], [10, -10, 3]]) { c.beginPath(); c.arc(mx + ox, my + oy, r, 0, 7); c.fill(); }
+    }
+    if (g.night) for (let i = 0; i < T.NS; i++) if (T.LIT[i]) { // 🏮 등불 칸: 따뜻한 빛
+      const [x, y, w, h] = T.SLOTS[i]; c.fillStyle = `rgba(255,190,100,${0.12 + Math.sin(t * 2 + i) * 0.03})`;
+      c.beginPath(); c.roundRect(x - w / 2 + 5, y - h / 2 + 5, w - 10, h - 10, 12); c.fill();
+    }
     // 유닛
     const cnt = T.counts(g), nowMs = t * 1000;
     for (let i = 0; i < T.NS; i++) {
       const u = g.slots[i]; if (!u || (drag && drag.moved && drag.i === i)) continue;
       const [x, y, w, h] = T.SLOTS[i], gc = T.GRADES[u.g].c;
-      c.fillStyle = u.g === 6 ? 'rgba(20,12,36,.85)' : ART.rgba(gc, u.g ? 0.32 : 0.18); c.beginPath(); c.roundRect(x - w / 2 + 5, y - h / 2 + 5, w - 10, h - 10, 12); c.fill();
+      c.fillStyle = u.g >= 6 ? 'rgba(20,12,36,.85)' : ART.rgba(gc, u.g ? 0.32 : 0.18); c.beginPath(); c.roundRect(x - w / 2 + 5, y - h / 2 + 5, w - 10, h - 10, 12); c.fill();
       if (u.g >= 4) {
         c.save(); c.translate(x, y); c.rotate(t * (u.g === 5 ? 1.6 : 0.9));
-        c.strokeStyle = u.g === 6 ? '#9b6bff' : gc; c.lineWidth = 3; c.setLineDash([10, 8]); c.beginPath(); c.arc(0, 0, 38, 0, 7); c.stroke(); c.restore();
+        c.strokeStyle = u.g === 7 ? `hsl(${(t * 120) % 360},90%,70%)` : u.g === 6 ? '#9b6bff' : gc; c.lineWidth = 3; c.setLineDash([10, 8]); c.beginPath(); c.arc(0, 0, 38, 0, 7); c.stroke(); c.restore();
       }
       if (u.shiny) for (let k = 0; k < 3; k++) { // 반짝 또잉이
         const a = Math.max(0, Math.sin(t * 5 + i + k * 2.1)), sx = x + [-30, 28, -22][k], sy = y + [-30, -10, 26][k], r = 4 + a * 6;
@@ -352,8 +414,14 @@
         c.fill();
       }
       const b = bounce[i] ? Math.max(0, 1 - (nowMs - bounce[i]) / 140) : 0;
-      c.drawImage(ART.unit(u.j, u.g), x - 42, y - 45 - b * 5, 84, 84);
-      if (u.g < 5 && cnt[u.j][u.g] >= 2) {
+      const zz = isAsleep(i, u, t); // 💤 졸린 또잉이: 눈 감고 Zzz (누르면 깸)
+      c.drawImage(ART.unit(u.j, u.g, zz), x - 42, y - 45 - b * 5, 84, 84);
+      if (wokeFx[i] && t - wokeFx[i] < 0.8) { c.fillStyle = '#ffd34d'; c.font = 'bold 26px Jua, sans-serif'; c.fillText('!', x + 22, y - 36 - (t - wokeFx[i]) * 20); }
+      if (zz) {
+        const p = (t % 4) / 4; c.globalAlpha = Math.sin(p * Math.PI); c.fillStyle = '#cfe0ff'; c.font = 'bold 16px Jua, sans-serif';
+        c.fillText('Z', x + 18 + p * 6, y - 30 - p * 16); c.font = 'bold 12px Jua, sans-serif'; c.fillText('z', x + 30 + p * 8, y - 42 - p * 18); c.globalAlpha = 1;
+      }
+      if (u.g < 5 && cnt[u.j][u.g] >= 2 || u.g === 6 && cnt.reduce((a, r) => a + r[6], 0) >= 3) {
         c.fillStyle = '#ffd34d'; c.strokeStyle = '#7a5300'; c.lineWidth = 2;
         c.beginPath(); c.moveTo(x + 30, y - 36); c.lineTo(x + 38, y - 24); c.lineTo(x + 22, y - 24); c.closePath(); c.fill(); c.stroke();
       }
@@ -361,7 +429,7 @@
     // 선택 표시
     const su = sel >= 0 && g.slots[sel];
     if (su) {
-      const [x, y, w, h] = T.SLOTS[sel], s = T.ustat(g, su);
+      const [x, y, w, h] = T.SLOTS[sel], s = T.ustat(g, su, sel);
       c.strokeStyle = '#ff8fb1'; c.lineWidth = 4; c.beginPath(); c.roundRect(x - w / 2 + 3, y - h / 2 + 3, w - 6, h - 6, 13); c.stroke();
       if (s.r < 2000 && su.g < 6) { c.fillStyle = 'rgba(255,143,177,.1)'; c.beginPath(); c.arc(x, y, s.r, 0, 7); c.fill(); c.setLineDash([12, 8]); c.lineWidth = 2.5; c.stroke(); c.setLineDash([]); }
     } else if (sel >= 0) sel = -1;
@@ -369,9 +437,13 @@
     // 몬스터
     let boss = null;
     for (const e of g.en) {
-      const sz = e.rad * 2.9, img = ART.mon(e.mon);
+      const sz = e.rad * 2.9, img = e.fake ? ART.unit(e.fj, 0) : ART.mon(e.mon);
       if (e.special) glow(e.x, e.y, e.rad * 1.6, '#ffd34d');
       if (e.golden) glow(e.x, e.y, e.rad * 1.9 + Math.sin(t * 10) * 4, '#ffd34d');
+      if (e.shadow) glow(e.x, e.y, e.rad * 2 + Math.sin(t * 4) * 6, '#6a2cff');
+      // 반딧불 유령: 등불 근처에서만 또렷하고, 어두운 곳에선 희미
+      const ghostA = e.ghost ? (M.LAMPS.some(([lx, ly]) => Math.hypot(e.x - lx, e.y - ly) <= T.LAMP_R) || mouse && Math.hypot(e.x - mouse[0], e.y - mouse[1]) <= TORCH_R ? 1 : 0.15) : 1;
+      if (e.ghost) { c.globalAlpha = ghostA; glow(e.x, e.y, e.rad * 1.7, '#d6ff8c'); c.globalAlpha = 1; }
       if (e.boss && !boss) boss = e;
       // 걸을 때 통통 + 가는 방향 바라보기 (기절 중엔 멈춤)
       const nx = T.posAt(e.d + 3)[0], flip = nx < e.x - 0.5 ? -1 : 1, hop = e.stunT > 0 ? 0 : Math.sin(t * 11 + e.id * 1.7);
@@ -379,7 +451,15 @@
       c.scale(flip * (1 - hop * 0.04), 1 + hop * 0.06);
       if (e.stunT > 0) c.globalAlpha = 0.75;
       if (e.golden) c.filter = 'sepia(1) saturate(4) hue-rotate(-12deg) brightness(1.15)';
+      if (e.ghost) { c.filter = 'grayscale(1) brightness(1.9)'; c.globalAlpha = ghostA * 0.8; }
+      else if (g.night && !e.golden && !e.fake && c.filter === 'none') c.filter = 'brightness(.72)';
       c.drawImage(img, -sz / 2, -sz * 0.9, sz, sz);
+      const ey = g.night && !e.ghost && !e.golden && !e.fake && ART.eyes(e.mon);
+      if (ey) { // 👀 밤에는 눈이 빨갛게 빛남
+        c.filter = 'none'; c.globalAlpha = 0.7 + Math.sin(t * 6 + e.id) * 0.3; c.fillStyle = '#ff3048'; c.shadowColor = '#ff2040'; c.shadowBlur = 10;
+        for (const ex of [ey[0], ey[1]]) { c.beginPath(); c.arc(-sz / 2 + ex * sz, -sz * 0.9 + ey[2] * sz, sz * 0.035, 0, 7); c.fill(); }
+        c.shadowBlur = 0;
+      }
       c.restore();
       if (e.poT > 0) { c.fillStyle = 'rgba(79,209,168,.3)'; c.beginPath(); c.arc(e.x, e.y, e.rad, 0, 7); c.fill(); }
       if (e.slT > 0) { c.strokeStyle = 'rgba(120,190,255,.8)'; c.lineWidth = 2; c.beginPath(); c.arc(e.x, e.y, e.rad + 3, 0, 7); c.stroke(); }
@@ -423,6 +503,25 @@
       c.fillText((boss.special ? '특수보스 ' + boss.special + '단계 · ' : '') + T.MONS[boss.mon].name + '  ' + fmt(boss.hp + boss.sh), T.W / 2, y + 18);
       c.textAlign = 'start';
     }
+    if (g.night && mouse) { // 🔦 마우스 불빛
+      const gr = c.createRadialGradient(mouse[0], mouse[1], 10, mouse[0], mouse[1], TORCH_R);
+      gr.addColorStop(0, 'rgba(255,240,200,.22)'); gr.addColorStop(1, 'rgba(255,240,200,0)');
+      c.globalCompositeOperation = 'lighter'; c.fillStyle = gr; c.fillRect(mouse[0] - TORCH_R, mouse[1] - TORCH_R, TORCH_R * 2, TORCH_R * 2); c.globalCompositeOperation = 'source-over';
+    }
+    if (star) { // ⭐ 별똥별
+      const p = star.t / star.life, x = star.x0 + star.dx * p, y = star.y0 + star.dy * p, a = Math.min(1, (1 - p) * 3);
+      const gr = c.createLinearGradient(x, y, x - star.dx * 0.25, y - star.dy * 0.25);
+      gr.addColorStop(0, `rgba(255,250,210,${a})`); gr.addColorStop(1, 'rgba(255,250,210,0)');
+      c.strokeStyle = gr; c.lineWidth = 5; c.beginPath(); c.moveTo(x, y); c.lineTo(x - star.dx * 0.25, y - star.dy * 0.25); c.stroke();
+      c.globalAlpha = a; glow(x, y, 26, '#fff6b0'); c.globalAlpha = 1;
+    }
+    if (ART.WINTER) { // 겨울: 내리는 눈 (시간으로만 계산, 상태 없음)
+      c.fillStyle = 'rgba(255,255,255,.85)';
+      for (let k = 0; k < 90; k++) {
+        const sp = 30 + (k * 37) % 50, x = (k * 197.3 + Math.sin(t * 0.8 + k) * 18) % T.W, y = (t * sp + k * 131.7) % (T.H + 20) - 10;
+        c.beginPath(); c.arc(x, y, 1.5 + (k % 3), 0, 7); c.fill();
+      }
+    }
     if (flash > 0) { c.fillStyle = `rgba(${flashCol},${flash * 0.5})`; c.fillRect(0, 0, T.W, T.H); flash -= dt; if (flash <= 0) flashCol = '255,60,80'; }
   }
 
@@ -464,18 +563,22 @@
 
     // 선택 유닛
     const u = sel >= 0 && g.slots[sel];
-    if (u && u.g === 6) setH($('selPanel'), `<img src="${uimg(0, 6)}" alt="">
-        <div class="info"><div class="name" style="color:${T.GRADES[6].c}">히든 · 검정 또잉이</div>
-        <div class="muted">8직업 레전더리 공격을 각자 쿨타임으로 모두 사용 · 공격력 ×${T.HID_MUL} · 8직업 강화가 전부 적용돼요</div>
+    if (u && u.g >= 6) {
+      const nH = T.counts(g).reduce((a, r) => a + r[6], 0);
+      setH($('selPanel'), `<img src="${uimg(0, u.g)}" alt="">
+        <div class="info"><div class="name" style="color:${T.GRADES[u.g].c}">${gName(0, u.g)}</div>
+        <div class="muted">8직업 레전더리 공격을 각자 쿨타임으로 모두 사용 · 공격력 ×${u.g === 7 ? T.RAIN_MUL : T.HID_MUL} · 8직업 강화가 전부 적용돼요</div>
         <div class="muted">이번 스테이지 피해 ${fmt(u.dmg)} · 처치 ${u.kl}</div>
-        <div class="btns"><button data-act="sell">판매 +${40 * Math.pow(2, 6)} <kbd>W</kbd></button></div></div>`);
+        <div class="btns">${u.g === 6 ? `<button data-act="same" ${nH >= 3 ? '' : 'disabled'} title="검정 또잉이 3마리 → 무지개 또잉이">무지개 합성 (${nH}/3) <kbd>D</kbd></button>` : ''}
+        <button data-act="sell">판매 +${40 * Math.pow(2, u.g)} <kbd>W</kbd></button></div></div>`);
+    }
     else if (u) {
-      const s = T.ustat(g, u), cnt = T.counts(g), same = u.g < 5 && cnt[u.j][u.g] >= 2;
+      const s = T.ustat(g, u, sel), cnt = T.counts(g), same = u.g < 5 && cnt[u.j][u.g] >= 2;
       const sameG = cnt.reduce((a, r) => a + r[u.g], 0) >= 3 && u.g < 5;
       setH($('selPanel'), `<img src="${uimg(u.j, u.g)}" alt="">
         <div class="info"><div class="name" style="color:${T.GRADES[u.g].c}">${gName(u.j, u.g)}${u.shiny ? ' <span style="color:#fff6a8">✨ 반짝</span>' : ''}</div>
         <div class="stats"><span>공격력 <b>${fmt(s.dmg)}</b></span><span>공속 <b>${s.rate.toFixed(2)}</b>/초</span><span>사거리 <b>${s.r >= 2000 ? '맵 전체' : Math.round(s.r)}</b></span></div>
-        <div class="muted">${extra(u, s)}</div>
+        <div class="muted">${extra(u, s)}${g.night && T.LIT[sel] ? ' · 🏮 등불 사거리 +10%' : ''}</div>
         <div class="muted">이번 스테이지 피해 ${fmt(u.dmg)} · 처치 ${u.kl}</div>
         <div class="btns"><button data-act="same" ${same ? '' : 'disabled'}>같은 합성 <kbd>D</kbd></button>
         <button data-act="rand" ${sameG ? '' : 'disabled'}>랜덤 합성 <kbd>A</kbd></button>
@@ -486,7 +589,7 @@
     const mon = T.MONS[S.mon], tr = Object.keys(S.tr);
     const nextBoss = Math.ceil(g.stage / 10) * 10;
     setH($('monPanel'), `<h3>${g.phase === 'wave' ? '지금 웨이브' : '다음 웨이브'} · ${S.ex ? 'EX 스테이지' : S.s + '스테이지'}</h3>
-      <div class="mon"><img src="${mimg(S.mon)}" alt=""><div><div class="name">${mon.name}${S.star ? ' <span style="color:var(--gold)">★' + S.star + '</span>' : ''}${S.ex ? ' <span style="color:#ff6bff">진짜 최종 보스</span>' : S.boss ? ' <span style="color:var(--bad)">보스</span>' : ''}</div>
+      <div class="mon"><img src="${mimg(S.mon)}" alt=""><div><div class="name">${mon.name}${S.star ? ' <span style="color:var(--gold)">★' + S.star + '</span>' : ''}${S.ex ? ' <span style="color:#ff6bff">진짜 최종 보스</span>' : S.boss ? ' <span style="color:var(--bad)">보스</span>' + (g.night ? ' <span style="color:#ffe9a8">🌕 보름달</span>' : '') : ''}</div>
       <div class="muted">체력 ${fmt(S.hp)}${S.sh ? ' · 보호막 ' + fmt(S.sh) : ''} · 속도 ${Math.round(S.spd)} · ${S.count}마리</div></div></div>
       <ul class="traits">${tr.length ? tr.map(k => `<li>${T.TRAITS[k].i} <b>${T.TRAITS[k].n}</b> ${T.TRAITS[k].d}</li>`).join('') : '<li class="muted">특성 없음</li>'}</ul>
       ${nextBoss <= g.N && !S.boss ? `<div class="muted" style="margin-top:6px">다음 보스: ${nextBoss}스테이지 ${T.MONS[T.stageOf(g, nextBoss).mon].name}</div>` : ''}`);
@@ -495,7 +598,7 @@
     const cnt = T.counts(g), filled = g.slots.filter(Boolean).length;
     setH($('holdPanel'), `<h3>보유 현황 <span class="muted">${filled}/${T.NS}칸</span></h3><table class="hold"><tr><th></th>${T.GRADES.slice(0, 6).map(G => `<th style="color:${G.c}">${G.n.slice(0, 2)}</th>`).join('')}</tr>
       ${T.JOBS.map((J, j) => `<tr><td class="jn" style="color:${ART.JOB_COL[j]}">${J.n}</td>${cnt[j].slice(0, 6).map((n, G) => n ? `<td><a href="#" data-act="find" data-j="${j}" data-g="${G}" style="color:${T.GRADES[G].c}">${n}</a></td>` : '<td class="z">·</td>').join('')}</tr>`).join('')}</table>
-      ${cnt.some(r => r[6]) ? `<div style="margin-top:6px;color:${T.GRADES[6].c}">검정 또잉이 <a href="#" data-act="find" data-j="0" data-g="6" style="color:inherit">${cnt.reduce((a, r) => a + r[6], 0)}</a></div>` : ''}`);
+      ${[6, 7].filter(G => cnt.some(r => r[G])).map(G => `<div style="margin-top:6px;color:${T.GRADES[G].c}">${G === 6 ? '검정' : '무지개'} 또잉이 <a href="#" data-act="find" data-j="0" data-g="${G}" style="color:inherit">${cnt.reduce((a, r) => a + r[G], 0)}</a></div>`).join('')}`);
 
     // 직업 강화
     setH($('upPanel'), `<h3>직업 강화 <span class="muted">💎 ${fmt(g.gems)}</span></h3><div class="up"><span></span><span class="muted">공격력</span><span class="muted">고유 1</span><span class="muted">고유 2</span>
@@ -553,15 +656,50 @@
       <p class="muted">아니요를 눌러도 나중에 위쪽 [히든 열기] 버튼으로 열 수 있어요</p></div>`);
   }
   // 칭호: 한 번 따면 이 브라우저에 계속 남고, 단체전 이름 옆에 표시 (보낼 땐 키만, 그림은 각자 목록에서)
-  const TITLES = { crown: ['👑', '진짜 엔딩'], hidden: ['🖤', '히든 개방'], shiny: ['✨', '반짝 또잉이'], golden: ['💰', '황금 사냥꾼'], secret: ['🎮', '비밀 커맨드'], inf100: ['🌌', '무한 100스테이지'] };
+  // [그림, 이름, 얻는 법] — 순서 = 시작 화면 표시 순서. 키는 저장·전송에 쓰니 바꾸지 말 것
+  const TITLES = {
+    newbie: ['🐣', '새내기 또잉이', '첫 판 시작'], pet: ['🐾', '쓰다듬기 장인', '시작 화면 또잉이 30번 쓰다듬기'], team: ['🤝', '함께해요', '단체전 1판 끝까지'],
+    night: ['🌙', '밤의 또잉이', '밤 맵(밤 10시~아침 6시)에서 1판'], clear: ['🎉', '첫 클리어', '일반 모드 클리어 (몬스터 체력 100% 이상)'],
+    hell: ['🔥', '헬 정복', '헬 클리어'], nightmare: ['😈', '악몽 정복', '나이트메어 클리어'], extreme: ['⚡', '익스트림 정복', '익스트림 클리어'],
+    flawless: ['🛡️', '무손실', '목숨을 하나도 안 잃고 클리어'], crown: ['👑', '진짜 엔딩', '진짜 최종 보스 처치'], first: ['🥇', '단체전 1등', '단체전 최종 순위 1등'],
+    inf50: ['🌗', '무한 50스테이지', '무한 모드 50스테이지'], inf100: ['🌌', '무한 100스테이지', '무한 모드 100스테이지'], inf150: ['🪐', '무한 150스테이지', '무한 모드 150스테이지'],
+    shadow: ['🌑', '그림자 사냥꾼', '무한 모드 그림자 또잉이 처치'], hidden: ['🖤', '히든 개방', '검정 또잉이 만들기'], shiny: ['✨', '반짝 또잉이', '반짝 또잉이 뽑기'],
+    golden: ['💰', '황금 사냥꾼', '황금 몬스터 처치'], lucky: ['🍀', '행운아', '한 판에 반짝 또잉이 + 황금 몬스터 처치'], secret: ['🎮', '비밀 커맨드', '숨겨진 커맨드 입력'],
+    owl: ['🦉', '올빼미', '밤 맵에서 5판 끝내기'], wake: ['⏰', '모닝콜', '새벽 2~5시에 졸린 또잉이 10번 깨우기 (누르면 깨요)'], starHunter: ['🌠', '별 사냥꾼', '모든 판 합쳐 별똥별 20개'], midnight: ['🧛', '자정의 사냥꾼', '밤 12시 정각에 나타나는 자정의 박쥐 왕 처치'],
+    mis50: ['📋', '미션 마스터', '한 판에 미션 50개 받기'], slayer: ['⚔️', '학살자', '모든 판 합쳐 몬스터 3만 마리 처치'], gacha: ['🎲', '뽑기 중독', '모든 판 합쳐 뽑기 3,000번'],
+  };
+  const ttl = p => Array.isArray(p.tt) ? [...new Set(p.tt.filter(k => typeof k === 'string' && TITLES[k]))] : []; // 받은 값은 검사
   const myTitles = () => { try { return (JSON.parse(localStorage.getItem('mttd-titles')) || []).filter(k => TITLES[k]); } catch (e) { return []; } };
   function earn(k) {
-    const my = myTitles(); if (my.includes(k) || g && g.o.test) return;
+    const my = myTitles(); if (!TITLES[k] || my.includes(k) || g && g.o.test) return;
     my.push(k); localStorage.setItem('mttd-titles', JSON.stringify(my));
     toast(`칭호 획득: ${TITLES[k][0]} ${TITLES[k][1]}`); renderBest();
     if (room) room.presence({ tt: my });
   }
-  const titleOf = (p, plain) => { const ks = Array.isArray(p.tt) ? p.tt.filter(k => TITLES[k]) : []; return ks.length ? (plain ? ' ' : ' <span class="ttl">') + ks.map(k => TITLES[k][0]).join('') + (plain ? '' : '</span>') : ''; };
+  // 이름 옆: 🏅개수 + 그림들 (마우스를 올리면 이름 목록)
+  const titleOf = (p, plain) => {
+    const ks = ttl(p);
+    if (plain) return ' 🏅' + ks.length;
+    return ` <span class="ttl" title="${esc(ks.map(k => TITLES[k][1]).join(', ') || '칭호 없음')}"><b>🏅${ks.length}</b> ${ks.map(k => TITLES[k][0]).join('')}</span>`;
+  };
+  // 판이 끝날 때 받는 칭호 (테스트 모드·체력 낮춘 판은 클리어 칭호 없음)
+  function endTitles() {
+    addCum();
+    if (room) earn('team');
+    if (g.night && !g.o.test) { const n = +(localStorage.getItem('mttd-nights') || 0) + 1; localStorage.setItem('mttd-nights', n); if (n >= 5) earn('owl'); }
+    if (g.trueEnd) earn('crown');
+    if (g.over !== 'win' || g.o.mode || g.o.hpPct < 100) return;
+    earn('clear'); if (g.lives === g.lives0) earn('flawless');
+    earn(['', '', '', 'hell', 'nightmare', 'extreme'][g.o.diff]);
+  }
+  // 모든 판 합친 처치·뽑기 (이번 판에서 아직 안 더한 만큼만)
+  function addCum() {
+    if (!g || g.o.test) return;
+    const add = (key, v) => { const n = +(localStorage.getItem(key) || 0) + v; localStorage.setItem(key, n); return n; };
+    if (add('mttd-kills', g.st.kills - g.cumK) >= 30000) earn('slayer');
+    if (add('mttd-draws', g.st.draws - g.cumD) >= 3000) earn('gacha');
+    g.cumK = g.st.kills; g.cumD = g.st.draws;
+  }
 
   // 무한 모드 최고 기록 (난이도별)
   const bests = () => { try { return JSON.parse(localStorage.getItem('mttd-best')) || {}; } catch (e) { return {}; } };
@@ -574,7 +712,8 @@
   function renderBest() {
     const b = bests(), ks = Object.keys(b).filter(k => T.DIFFS[k]), my = myTitles();
     $('bestLine').innerHTML = (ks.length ? '무한 모드 최고 기록 · ' + ks.map(k => `${T.DIFFS[k].n} ${b[k]}스테이지`).join(' · ') : '')
-      + (my.length ? `<div class="titles">내 칭호 ${my.map(k => `<span title="${TITLES[k][1]}">${TITLES[k][0]} ${TITLES[k][1]}</span>`).join(' ')}</div>` : '');
+      + `<div class="titles">내 칭호 <b>${my.length}/${Object.keys(TITLES).length}</b> ${Object.keys(TITLES).map(k => my.includes(k)
+        ? `<span title="${TITLES[k][2]}">${TITLES[k][0]} ${TITLES[k][1]}</span>` : `<span class="locked" title="얻는 법: ${TITLES[k][2]}">🔒 ${TITLES[k][1]}</span>`).join(' ')}</div>`;
   }
   renderBest();
 
@@ -681,12 +820,14 @@
   $('modal').addEventListener('click', e => { if (e.target.id === 'modal' && modalKind !== 'result') closeModal(); });
 
   const KEYS = { KeyQ: 'draw', KeyE: 'draw10', KeyS: 'mergeAll', KeyR: 'auto', KeyD: 'same', KeyA: 'rand', KeyW: 'sell', KeyP: 'pause', Space: 'pause' };
-  const SECRETS = [[1, ['^KeyE', 'KeyH', 'KeyD', 'KeyL', 'KeyD']], [2, ['KeyA', 'KeyK', '^KeyE', 'KeyH']]]; // 1 또잉, 2 마또
+  // 1 또잉(ㄸㅗㅇㅣㅇ), 2 마또(ㅁㅏㄸㅗ), 4 랜타디(ㄹㅐㄴㅌㅏㄷㅣ), 8 보스(ㅂㅗㅅㅡ) — 두벌식 자판 자리
+  const SECRETS = [[1, ['^KeyE', 'KeyH', 'KeyD', 'KeyL', 'KeyD']], [2, ['KeyA', 'KeyK', '^KeyE', 'KeyH']],
+    [4, ['KeyF', 'KeyO', 'KeyS', 'KeyX', 'KeyK', 'KeyE', 'KeyL']], [8, ['KeyQ', 'KeyH', 'KeyT', 'KeyM']]];
   let keyBuf = [];
   // 비밀 커맨드를 치는 중이면(앞 2글자 이상 맞음) 그 키는 단축키로 안 씀
   function secretKey(e) {
     if (/^(Shift|Control|Alt|Meta)/.test(e.code)) return false;
-    keyBuf = keyBuf.concat((e.shiftKey ? '^' : '') + e.code).slice(-6);
+    keyBuf = keyBuf.concat((e.shiftKey ? '^' : '') + e.code).slice(-8);
     for (const [k, seq] of SECRETS) // 완성된 커맨드 먼저 (마또 끝 '⇧E H'가 또잉 앞부분과 같아서)
       if (keyBuf.slice(-seq.length).join() === seq.join()) { keyBuf = []; if (g && !g.over) T.secret(g, k); return true; }
     return SECRETS.some(([, seq]) => { for (let n = 2; n < seq.length; n++) if (keyBuf.slice(-n).join() === seq.slice(0, n).join()) return true; return false; });
@@ -709,9 +850,15 @@
     if (!g) return;
     HAudio.init();
     const [x, y] = pt(e), i = slotAt(x, y);
+    if (star && !spect) {
+      const p = star.t / star.life;
+      if (Math.hypot(x - (star.x0 + star.dx * p), y - (star.y0 + star.dy * p)) < 70) { T.star(g); flash = 0.3; flashCol = '255,246,176'; star = null; return; }
+    }
     if (i >= 0 && g.slots[i]) { drag = { i, x, y, sx: x, sy: y, moved: false }; cv.setPointerCapture(e.pointerId); }
     else { sel = -1; renderPanels(); }
   });
+  cv.addEventListener('pointermove', e => { mouse = pt(e); });
+  cv.addEventListener('pointerleave', () => { mouse = null; });
   cv.addEventListener('pointermove', e => {
     if (!drag) return;
     [drag.x, drag.y] = pt(e);
@@ -723,7 +870,7 @@
     if (d.moved) {
       const j = slotAt(d.x, d.y);
       if (j >= 0 && j !== d.i) { T.swap(g, d.i, j); sel = j; }
-    } else sel = sel === d.i ? -1 : d.i;
+    } else { wake(d.i); sel = sel === d.i ? -1 : d.i; }
     renderPanels();
   });
   cv.addEventListener('pointercancel', () => { drag = null; });

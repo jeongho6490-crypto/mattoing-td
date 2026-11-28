@@ -7,7 +7,7 @@ vm.createContext(ctx);
 for (const f of ['map.js', 'core.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), ctx);
 const TD = ctx.window.TD;
 
-assert.strictEqual(TD.MONS.length, 62); // 60 + 진짜 최종 보스
+assert.strictEqual(TD.MONS.length, 64); // 60 + 진짜 최종 보스 + 그림자 또잉이 + 자정 보스
 assert(TD.NS > 80, '칸 수 ' + TD.NS);
 assert(Math.abs(TD.L - 5800) < 600, '길 길이 ' + TD.L);
 
@@ -56,13 +56,14 @@ for (const [diff, seed] of [[0, 1], [1, 2], [3, 3]]) {
   for (let n = 0; n < 60; n++) TD.step(g, TD.STEP);
   const s = TD.snap(g), back = TD.unsnap(JSON.parse(JSON.stringify(s)));
   assert.strictEqual(s.u.length, TD.NS);
-  assert.strictEqual(back.units.filter(Boolean).map(u => u.j * 7 + u.g).sort((a, b) => a - b).join(), '0,54');
+  assert.strictEqual(back.units.filter(Boolean).map(u => u.j * 8 + u.g).sort((a, b) => a - b).join(), '0,61');
   assert.strictEqual(back.en.length, g.en.length);
   assert(back.en.every((e, i) => Math.abs(e.d - g.en[i].d) <= 2 && e.mon === g.en[i].mon));
 }
 // 무한 모드: 60 이후에도 스테이지가 계속 생기고 점점 세짐, 승리 없음
 {
   const g = TD.create({ mode: 1, seed: 3 });
+  assert(g.lives === 99 && TD.create({ seed: 3 }).lives === 50, '무한 모드 목숨 99');
   let prev = 0;
   for (let s = 61; s <= 300; s += 10) {
     const S = TD.stageOf(g, s + 1), base = S.hp / (S.tr.giant ? 1.8 : S.tr.fast ? 0.7 : S.tr.swarm ? 0.55 : 1); // 몸 특성 배율 빼고 비교
@@ -143,5 +144,73 @@ for (const [diff, seed] of [[0, 1], [1, 2], [3, 3]]) {
   const f = TD.create({ seed: 22, mode: 1 }); f.st.infSt = 70; TD.step(f, TD.STEP);
   assert(f.mready.inf70 && !f.mready.inf80, '무한 70 도달');
   console.log('미션 수: ' + TD.MISSIONS.length);
+}
+// 무지개 또잉이: 검정 3마리 → 무지개 1, 판 압축도 됨
+{
+  const g = TD.create({ seed: 31 });
+  for (let k = 0; k < 3; k++) TD.test.place(g, 0, 6);
+  const i = g.slots.findIndex(Boolean);
+  assert(TD.mergeSame(g, i) && g.slots.filter(Boolean).length === 1 && g.slots[i].g === 7 && g.st.rainbow === 1, '무지개 합성');
+  assert(!TD.mergeSame(g, i), '무지개는 더 못 합침');
+  assert.strictEqual(TD.unsnap(TD.snap(g)).units[i].g, 7, '무지개 압축');
+  g.timer = 0; for (let n = 0; n < 30 * 15; n++) TD.step(g, TD.STEP);
+  assert(g.slots[i].dmg > 0 || g.st.kills > 0, '무지개가 공격함');
+}
+// 비밀 커맨드 랜타디(공짜 10뽑) · 보스(쿨타임 초기화)
+{
+  const g = TD.create({ seed: 32 }), gold = g.gold;
+  assert(TD.secret(g, 4) && g.slots.filter(Boolean).length === 10 && g.gold === gold && !TD.secret(g, 4), '랜타디');
+  TD.summonSpecial(g, 0); assert(g.spCd[0] > 0 && TD.secret(g, 8) && g.spCd[0] === 0, '보스');
+}
+// 잭팟: 골드가 정확히 7,700 → +7,700, 한 번만. 행운의 7,700 미션도
+{
+  const g = TD.create({ seed: 33 }); g.gold = 7700; TD.step(g, TD.STEP);
+  assert(g.gold === 15400 && g.mready.x11, '잭팟');
+  g.gold = 7700; TD.step(g, TD.STEP); assert(g.gold === 7700, '잭팟은 한 번');
+}
+// 가짜 또잉이: 잡으면 레전더리 선택, 놓쳐도 목숨 그대로 / 그림자 보스: 무한 150
+{
+  const g = TD.create({ seed: 34 });
+  TD.test.startNow(g); for (let n = 0; n < 30 * 12 && !g.en.length; n++) TD.step(g, TD.STEP);
+  g.en[0].fake = true; TD.test.killAll(g); assert(g.picks[0] === 5 && g.st.fake === 1, '가짜 또잉이 보상');
+  const h = TD.create({ seed: 35 });
+  TD.test.startNow(h); for (let n = 0; n < 30 * 12 && !h.en.length; n++) TD.step(h, TD.STEP);
+  h.en[0].fake = true; h.en[0].d = TD.L - 1; TD.step(h, TD.STEP); assert(h.lives === 50, '가짜는 놓쳐도 목숨 그대로');
+  const f = TD.create({ mode: 1, seed: 36 });
+  assert(TD.stageOf(f, 150).shadow && TD.stageOf(f, 150).mon === 62 && !TD.stageOf(f, 140).shadow && TD.stageOf(f, 200).shadow, '그림자 보스 150·200');
+  assert(!TD.stageOf(TD.create({ seed: 36 }), 60).shadow, '일반 모드엔 그림자 없음');
+}
+// 새 미션 몇 개: 레전더리 군단·쌍둥이·검은 형제, 특수보스 올킬, 강화 장인, 보스 무패
+{
+  const g = TD.create({ seed: 37 });
+  TD.test.place(g, 1, 5); TD.test.place(g, 1, 5); for (let j = 2; j < 5; j++) TD.test.place(g, j, 5);
+  TD.test.place(g, 0, 6); TD.test.place(g, 0, 6);
+  for (let k = 1; k <= 5; k++) g.st['spk' + k] = 1;
+  g.up[3] = [0, 5, 5];
+  TD.step(g, TD.STEP);
+  for (const id of ['c22', 'c23', 'c24', 'x9', 'x12']) assert(g.mready[id], '미션 ' + id);
+  g.stage = 51; g.st.bossLeak = 1; g.mT = 0; TD.step(g, TD.STEP); assert(!g.mready.x8 && g.mready.x7, '보스 놓치면 무패 아님, 판매 없음은 됨');
+}
+// 밤: 등불 칸 사거리 +10%, 보름달 보스(체력 +25%, 선택시민 2번), 반딧불 유령(보석 10), 별똥별(보석 5)
+{
+  const day = TD.create({ seed: 41 }), night = TD.create({ seed: 41, night: true });
+  const lit = TD.LIT.indexOf(true);
+  console.log('등불 칸: ' + TD.LIT.filter(Boolean).length + '개');
+  assert(lit >= 0 && TD.ustat(night, { j: 1, g: 0 }, lit).r > TD.ustat(day, { j: 1, g: 0 }, lit).r * 1.09, '등불 사거리');
+  assert(TD.stageOf(night, 10).hp > TD.stageOf(day, 10).hp * 1.24 && TD.stageOf(night, 9).hp === TD.stageOf(day, 9).hp, '보름달 보스 체력');
+  night.stage = 20; day.stage = 20;
+  for (const x of [night, day]) { x.en.push({ boss: true, tr: {}, max: 1, hp: 1, d: 0 }); TD.test.killAll(x); }
+  assert(night.picks.length === 2 && day.picks.length === 1, '보름달 선택시민 2번');
+  const gems = night.gems; night.en.push({ ghost: true, tr: {}, max: 1, hp: 1, d: 0 }); TD.test.killAll(night);
+  assert(night.gems === gems + 10, '반딧불 유령 보석');
+  assert(TD.star(night) && night.gems === gems + 15 && !TD.star(day), '별똥별은 밤에만');
+  const w = TD.create({ seed: 42, night: true }), before = [w.picks.length, w.gems, w.gold];
+  for (let k = 0; k < 5; k++) TD.star(w);
+  assert(w.picks.length > before[0] || w.gems === before[1] + 75 || w.gold === before[2] + 2000, '별똥별 5개 소원');
+  TD.step(w, TD.STEP); assert(w.mready.h13, '소원 미션');
+  // 자정의 박쥐 왕: 밤에만 판당 1번, 잡으면 보석 50, 놓치면 목숨 그대로
+  assert(!TD.midnight(day) && TD.midnight(w) && !TD.midnight(w) && w.en.some(e => e.midnight && e.mon === 63), '자정 보스 소환');
+  const g50 = w.gems; TD.test.killAll(w); assert(w.gems === g50 + 50 && w.st.midKill && !w.picks.includes(undefined), '자정 보스 처치');
+  const m = TD.create({ seed: 43, night: true }); TD.midnight(m); m.en[0].d = TD.L - 1; TD.step(m, TD.STEP); assert(m.lives === 50, '자정 보스 놓쳐도 목숨 그대로');
 }
 console.log('OK');

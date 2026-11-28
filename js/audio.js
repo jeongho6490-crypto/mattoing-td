@@ -58,6 +58,7 @@
     win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.3, 'triangle', 0.07, null, i * 0.13)),
     lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.35, 'sawtooth', 0.05, null, i * 0.2)),
     error: () => tone(180, 0.12, 'square', 0.04),
+    star: () => [1568, 2093, 2637].forEach((f, i) => tone(f, 0.18, 'sine', 0.05, null, i * 0.06)),
     kill: () => tone(1200, 0.04, 'sine', 0.02, 1600),
     pet: () => { tone(420, 0.12, 'sine', 0.08, 900); tone(900, 0.12, 'triangle', 0.04, 1400, 0.1); },
     golden: () => [1319, 1568, 2093].forEach((f, i) => tone(f, 0.09, 'triangle', 0.05, null, i * 0.05)),
@@ -71,6 +72,10 @@
   // 배경음악: 8분음표 단위 간단한 반복 (0 = 쉼표, 숫자 = MIDI 음)
   const SONG = {
     normal: { len: 0.2, mel: [72, 0, 76, 79, 76, 0, 74, 72, 69, 0, 72, 74, 76, 0, 0, 0, 72, 0, 76, 79, 81, 0, 79, 76, 74, 0, 72, 69, 72, 0, 0, 0], bass: [48, 48, 45, 45, 41, 41, 43, 43] },
+    night: { len: 0.24, wave: 'sine', box: true, // 밤: 오르골 자장가 (한 마디 = 8분음표 6개)
+      mel: [76, 79, 84, 79, 76, 79, 74, 79, 83, 79, 74, 79, 72, 76, 81, 76, 72, 76, 71, 74, 79, 0, 0, 0,
+        69, 72, 77, 72, 69, 72, 67, 72, 76, 72, 67, 72, 65, 69, 74, 69, 71, 74, 72, 76, 79, 84, 0, 0],
+      bass: [48, 0, 0, 43, 0, 0, 45, 0, 0, 43, 0, 0, 41, 0, 0, 48, 0, 0, 38, 0, 43, 48, 0, 0] },
     boss: { len: 0.15, mel: [69, 0, 72, 69, 75, 0, 74, 72, 69, 0, 67, 69, 72, 74, 72, 0], bass: [45, 45, 45, 45, 41, 41, 44, 44] },
   };
   const hz = n => 440 * Math.pow(2, (n - 69) / 12);
@@ -80,8 +85,9 @@
     if (!ac || mode < 2 || !SONG[m]) return;
     const S = SONG[m]; let i = 0;
     bgmT = setInterval(() => {
-      const n = S.mel[i % S.mel.length]; if (n) tone(hz(n), S.len * 0.9, 'triangle', 0.022);
-      if (i % 2 === 0) tone(hz(S.bass[(i / 2) % S.bass.length]), S.len * 1.8, 'sine', 0.035);
+      const n = S.mel[i % S.mel.length];
+      if (n) { tone(hz(n), S.box ? S.len * 3 : S.len * 0.9, S.wave || 'triangle', S.wave ? 0.03 : 0.022); if (S.box) tone(hz(n + 12), S.len * 2, 'sine', 0.008); } // 오르골: 길게 울리고 한 옥타브 위 배음
+      const b = i % 2 === 0 && S.bass[(i / 2) % S.bass.length]; if (b) tone(hz(b), S.len * (S.box ? 5 : 1.8), 'sine', 0.035);
       i++;
     }, S.len * 1000);
   }

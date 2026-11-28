@@ -189,7 +189,7 @@
     c.restore();
   }
 
-  function drawTtoing(c, j, G) {
+  function drawTtoing(c, j, G, sleep) {
     const P = GP[G];
     c.lineJoin = c.lineCap = 'round';
     // 뒤 효과
@@ -230,8 +230,11 @@
       const g = c.createRadialGradient(x, 56, 1, x, 56, 9); g.addColorStop(0, 'rgba(240,140,150,.75)'); g.addColorStop(1, 'rgba(240,140,150,0)');
       c.fillStyle = g; circ(c, x, 56, 9); c.fill();
     }
-    c.fillStyle = '#1b1b22'; ell(c, 50, 49, 3.6, 4.7); c.fill(); ell(c, 70, 49, 3.6, 4.7); c.fill(); ell(c, 60, 57.5, 3.4, 2.2); c.fill();
-    c.fillStyle = '#fff'; circ(c, 49, 47.4, 1.2); c.fill(); circ(c, 69, 47.4, 1.2); c.fill();
+    c.fillStyle = '#1b1b22';
+    if (sleep) { c.strokeStyle = '#1b1b22'; c.lineWidth = 2.2; for (const x of [50, 70]) { c.beginPath(); c.arc(x, 47.5, 4.2, 0.2 * Math.PI, 0.8 * Math.PI); c.stroke(); } } // 감은 눈
+    else { ell(c, 50, 49, 3.6, 4.7); c.fill(); ell(c, 70, 49, 3.6, 4.7); c.fill(); }
+    ell(c, 60, 57.5, 3.4, 2.2); c.fill();
+    if (!sleep) { c.fillStyle = '#fff'; circ(c, 49, 47.4, 1.2); c.fill(); circ(c, 69, 47.4, 1.2); c.fill(); }
     headgear(c, j, G);
     if (!((j === 2 || j === 6) && G)) { // 안테나 (마법사·연금술사 모자 쓸 땐 숨김)
       c.strokeStyle = '#8a8f99'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(60, 26); c.lineTo(60, 15); c.stroke();
@@ -275,9 +278,25 @@
     for (const [x, y, r] of [[14, 28, 6], [108, 70, 5], [18, 66, 4], [104, 16, 4.5], [10, 104, 4]]) sparkle(c, x, y, r, '#d9c8ff');
   }
 
-  function unit(j, G) {
-    const k = 'u' + j + '_' + G;
-    if (!cache[k]) { const cv = mk(120, 120); (G === 6 ? drawHidden : drawTtoing)(cv.getContext('2d'), j, G); cache[k] = cv; }
+  // 무지개 또잉이: 검정 또잉이 위에 무지개빛을 입히고 무지개 후광
+  function drawRainbow(c) {
+    for (let k = 0; k < 12; k++) { c.strokeStyle = `hsl(${k * 30},90%,62%)`; c.lineWidth = 6; c.beginPath(); c.arc(60, 64, 54, k / 12 * Math.PI * 2, (k + 1) / 12 * Math.PI * 2 + 0.02); c.stroke(); }
+    // 검정 또잉이를 밝게 뒤집고(흰 몸) 무지개 색만 입힌 뒤, 원래 모양으로 잘라냄
+    const src = mk(120, 120); drawHidden(src.getContext('2d'));
+    const out = mk(120, 120), o = out.getContext('2d');
+    o.filter = 'invert(.9) hue-rotate(180deg) brightness(1.05)'; o.drawImage(src, 0, 0); o.filter = 'none';
+    o.globalCompositeOperation = 'color';
+    const g = o.createLinearGradient(10, 10, 110, 110); ['#ff4d6d', '#ffb84d', '#fff35c', '#5cff8a', '#5cc8ff', '#a45cff'].forEach((col, i) => g.addColorStop(i / 5, col));
+    o.fillStyle = g; o.fillRect(0, 0, 120, 120);
+    o.globalCompositeOperation = 'destination-in'; o.drawImage(src, 0, 0);
+    c.drawImage(out, 0, 0);
+    for (const [x, y, r] of [[14, 28, 6], [108, 70, 5], [18, 66, 4], [104, 16, 4.5], [10, 104, 4]]) sparkle(c, x, y, r, '#ffffff');
+  }
+
+  function unit(j, G, sleep) { // sleep: 눈 감은 졸린 또잉이 (히든은 안 잠)
+    sleep = !!sleep && G < 6;
+    const k = 'u' + j + '_' + G + (sleep ? 'z' : '');
+    if (!cache[k]) { const cv = mk(120, 120); (G === 7 ? drawRainbow : G === 6 ? drawHidden : drawTtoing)(cv.getContext('2d'), j, G, sleep); cache[k] = cv; }
     return cache[k];
   }
 
@@ -586,6 +605,8 @@
   const WEAP = ['sword', 'staff', 'club', 'club', 'spear', 'spear', 'staff', 'axe', 'sword', 'spear', 'pick', 'spear', 'axe', 'sword', 'spear', 'staff', 'sword', 'axe'];
   const HAT1 = ['helmet', null, 'helmet', 'horned', 'helmet', 'bandana', 'wizard', 'helmet', 'bandana', 'horned', null, 'bandana', 'helmet', 'helmet', 'helmet', null, 'bandana', 'horned'];
 
+  const EYES = {};
+  const eyes = id => { mon(id); return EYES[id]; };
   function drawMon(c, id) {
     const m = TD.MONS[id], t = m.t, h = m.hue, L = m.boss ? 54 : [62, 56, 40][t];
     c.scale(1.28, 1.28); c.lineJoin = c.lineCap = 'round';
@@ -601,7 +622,7 @@
     ell(c, 50, 91, 30, 6); c.fillStyle = 'rgba(0,0,0,.28)'; c.fill();
     const o = Object.assign({ fx: 50, fy: 56, fs: 1, top: 22, hx: null, ax: 84, ay: 66, face: true, hat: true }, ARCH_DRAW[m.a](c, h, L, t, m));
     if (o.hx == null) o.hx = o.fx;
-    if (o.face) face(c, t, o.fx, o.fy, o.fs);
+    if (o.face) { face(c, t, o.fx, o.fy, o.fs); EYES[id] = [(o.fx - 10 * o.fs) / 100, (o.fx + 10 * o.fs) / 100, o.fy / 100]; }
     if (t === 2 && !m.boss) { // 정예: 어깨 가시
       c.fillStyle = '#2a2d3c'; c.strokeStyle = '#11121a'; c.lineWidth = 1.2;
       for (const [x, y] of [[o.ax - 8, o.ay - 10], [o.ax - 2, o.ay - 14]]) { c.beginPath(); c.moveTo(x - 4, y + 4); c.lineTo(x, y - 7); c.lineTo(x + 4, y + 4); c.fill(); c.stroke(); }
@@ -614,7 +635,11 @@
 
   function mon(id) {
     const k = 'm' + id;
-    if (!cache[k]) { const cv = mk(128, 128); drawMon(cv.getContext('2d'), id); cache[k] = cv; }
+    if (!cache[k]) {
+      const cv = mk(128, 128), c = cv.getContext('2d');
+      if (TD.MONS[id].shadow) { c.filter = 'brightness(.5) saturate(1.8)'; c.drawImage(unit(0, 6), 0, 4, 128, 128); } else drawMon(c, id);
+      cache[k] = cv;
+    }
     return cache[k];
   }
 
@@ -672,6 +697,8 @@
   }
 
   // 실제 시각이 밤(22시~6시)이면 밤 맵. 주소에 ?night=1 / ?day=1 로 강제 가능
+  // 12~2월은 눈 덮인 겨울 맵 (?winter=1 / ?winter=0 로 강제)
+  const WINTER = /[?&]winter=1/.test(location.search) || (!/[?&]winter=0/.test(location.search) && [11, 0, 1].includes(new Date().getMonth()));
   const NIGHT = /[?&]night=1/.test(location.search) || (!/[?&]day=1/.test(location.search) && (new Date().getHours() >= 22 || new Date().getHours() < 6));
   function map() {
     if (cache.map) return cache.map;
@@ -772,11 +799,19 @@
     { const gx = M.PATH[0][0], gw = PW / 2 + 14;
       for (const k of [-1, 1]) { const g = c.createLinearGradient(gx + k * gw - 7, 0, gx + k * gw + 7, 0); g.addColorStop(0, '#8a5a32'); g.addColorStop(1, '#4e2f18'); c.fillStyle = g; c.fillRect(gx + k * gw - 7, 0, 14, CH * 0.95); c.strokeStyle = '#2e1b0e'; c.lineWidth = 2; c.strokeRect(gx + k * gw - 7, 0, 14, CH * 0.95); }
       c.fillStyle = '#6b4325'; c.beginPath(); c.roundRect(gx - gw - 14, 8, gw * 2 + 28, 18, 5); c.fill(); c.strokeStyle = '#2e1b0e'; c.stroke();
-      lantern(c, gx - gw - 26, CH * 0.8); lantern(c, gx + gw + 26, CH * 0.8); }
-    lantern(c, FX + FW + 26, FY + 30); lantern(c, FX - 26, FY + FH - 10); lantern(c, FX + FW + 26, FY + FH - 10);
+    }
+    for (const [x, y] of M.LAMPS) lantern(c, x, y);
 
     // 9) 비네트
     { const g = c.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, W * 0.72); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,10,20,.45)'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
+    if (WINTER) { // 겨울: 서리 낀 색 + 쌓인 눈 얼룩 (길 위는 덜)
+      c.fillStyle = 'rgba(225,238,255,.22)'; c.fillRect(0, 0, W, H);
+      for (let i = 0; i < 260; i++) {
+        const x = R() * W, y = R() * H, r = 10 + R() * 34, g = c.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+      for (let i = 0; i < 1800; i++) { c.fillStyle = 'rgba(255,255,255,.7)'; c.fillRect(R() * W, R() * H, 2, 2); }
+    }
     if (NIGHT) { // 밤 맵: 어둡게 덮고 등불·반딧불만 밝게
       c.fillStyle = 'rgba(8,14,48,.58)'; c.fillRect(0, 0, W, H);
       c.globalCompositeOperation = 'lighter';
@@ -788,5 +823,5 @@
     return cv;
   }
 
-  window.ART = { unit, mon, map, JOB_COL, rgba };
+  window.ART = { unit, mon, map, eyes, JOB_COL, rgba, NIGHT, WINTER };
 })();

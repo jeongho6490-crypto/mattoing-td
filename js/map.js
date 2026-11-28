@@ -14,5 +14,8 @@
   const SLOTS = []; // [중심x, 중심y, w, h]
   for (let r = 1; r < ROWS - 1; r++) for (let c = 1; c < COLS - 1; c++)
     if (!path.has(c + ',' + r)) SLOTS.push([(c + 0.5) * CW, (r + 0.5) * CH, CW, CH]);
-  window.TDMAP = { W, H, CW, CH, COLS, ROWS, PATH: WP.map(px), PATHCELLS: [...path], SLOTS, ENTRY: px([1, -0.5]), EXIT: px([7, 6]) };
+  // 등불 자리 (입구 양옆 2개 + 잔디밭 모서리 3개). 밤에는 근처 칸 사거리 보너스
+  const gx = 1.5 * CW, gw = CW * 0.42 + 14;
+  const LAMPS = [[gx - gw - 26, CH * 0.8], [gx + gw + 26, CH * 0.8], [CW * 16 + 26, CH + 30], [CW - 26, CH * 12 - 10], [CW * 16 + 26, CH * 12 - 10]];
+  window.TDMAP = { W, H, CW, CH, COLS, ROWS, PATH: WP.map(px), PATHCELLS: [...path], SLOTS, LAMPS, ENTRY: px([1, -0.5]), EXIT: px([7, 6]) };
 })();

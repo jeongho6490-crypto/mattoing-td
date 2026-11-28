@@ -143,6 +143,8 @@ select:disabled,input:disabled{opacity:.7}
 button.hid{background:#1c1430;border-color:#9b6bff;color:#e4dcff;font-weight:700;box-shadow:0 0 12px rgba(155,107,255,.5)}
 .best-line{margin-top:10px;color:var(--gold);font-size:13px;font-weight:700}
 .ttl{font-size:13px;margin-left:2px}
+.ttl b{color:#ffd34d;margin-right:2px}
+.titles .locked{opacity:.4}
 .titles{margin-top:6px;color:#e4dcff;font-weight:400}
 .titles span{margin-right:8px}
 /* 미션 받기 */
