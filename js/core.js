@@ -135,6 +135,28 @@
     ['sp', '특수보스 처치', [3, 8], [{ pick: 2 }, { pick: 3 }]],
   ].forEach(([key, n, goals, rws]) => goals.forEach((goal, i) =>
     MISSIONS.push({ id: key + goal, k: 'cum', n: n + ' ' + goal, d: n + ' ' + goal + '회 달성', key, goal, rw: rws[i] })));
+  // 추가 조합 미션
+  JOBS.forEach((J, j) => MISSIONS.push({ id: 'cj' + j, k: 'combo', n: J.n + ' 수련생', d: `${J.n} 커먼·레어·에픽 1마리씩`, ok: c => c[j][1] && c[j][2] && c[j][3], rw: { gems: 15 } }));
+  MISSIONS.push(
+    { id: 'c16', k: 'combo', n: '에픽 무지개', d: '8직업 에픽 1마리씩', ok: c => all8(c, 3), rw: { pick: 4 } },
+    { id: 'c17', k: 'combo', n: '유니크 무지개', d: '8직업 유니크 1마리씩', ok: c => all8(c, 4), rw: { gems: 80 } },
+    { id: 'c18', k: 'combo', n: '한 우물', d: '한 직업으로 노멀~레전더리 6등급 모두', ok: c => c.some(r => r.slice(0, 6).every(n => n > 0)), rw: { gems: 50 } },
+    { id: 'c19', k: 'combo', n: '근접 부대', d: '레어 검사·무도가·창병 2마리씩', ok: c => c[0][2] >= 2 && c[5][2] >= 2 && c[7][2] >= 2, rw: { gold: 600 } },
+    { id: 'c20', k: 'combo', n: '원거리 부대', d: '레어 궁수·마법사·거너 2마리씩', ok: c => c[1][2] >= 2 && c[2][2] >= 2 && c[4][2] >= 2, rw: { gold: 600 } },
+    { id: 'c21', k: 'combo', n: '만석', d: `${NS}칸 모두 채우기`, ok: c => c.reduce((a, r) => a + r.reduce((x, y) => x + y, 0), 0) >= NS, rw: { gold: 1000 } },
+  );
+  // 도전 미션: 조건을 해내면 완료
+  [['x1', '속전속결', '일반 웨이브를 시작 20초 안에 하나도 안 놓치고 전멸 (게임 시간)', g => g.st.quick, { gems: 10 }],
+    ['x2', '보스 순삭', '보스를 등장 10초 안에 처치 (게임 시간)', g => g.st.bossFast, { gems: 20 }],
+    ['x3', '부자 또잉이', '골드 5,000 모으기', g => g.gold >= 5000, { gems: 20 }],
+    ['x4', '무강화', '강화 없이 30스테이지 넘기기', g => g.stage > 30 && !g.st.ups, { gold: 1500 }],
+    ['x5', '철벽', '목숨을 하나도 안 잃고 30스테이지 넘기기', g => g.stage > 30 && g.lives === g.lives0, { pick: 3 }],
+  ].forEach(([id, n, d, ok, rw]) => MISSIONS.push({ id, k: 'chal', n, d, ok, rw }));
+  // 추가 누적 미션
+  [[10, { gold: 300 }], [30, { gold: 800 }]].forEach(([goal, rw]) => MISSIONS.push({ id: 'sell' + goal, k: 'cum', n: '판매 ' + goal, d: '또잉이 ' + goal + '마리 판매', key: 'sells', goal, rw }));
+  [5, 10, 20, 30, 50].forEach((gems, i) => MISSIONS.push({ id: 'spk' + (i + 1), k: 'cum', n: `특수보스 ${i + 1}단계 정복`, d: `특수보스 ${i + 1}단계 처치`, key: 'spk' + (i + 1), goal: 1, rw: { gems } }));
+  [[70, { gems: 30 }], [80, { pick: 4 }], [100, { gems: 80 }], [150, { pick: 5 }]].forEach(([goal, rw]) =>
+    MISSIONS.push({ id: 'inf' + goal, k: 'cum', inf: true, n: `무한 ${goal}스테이지`, d: `무한 모드 ${goal}스테이지 도달`, key: 'infSt', goal, rw }));
   // 자리 미션: 자리 번호(1~10, 9→1번·10→2번)가 담당 직업. 5단계를 차례로
   const seatJob = seat => (seat - 1) % 8;
   [[1, 7, { gold: 400 }], [2, 6, { gems: 20 }], [3, 4, { gold: 1000 }], [4, 2, { pick: 3 }], [5, 1, { gems: 80 }]].forEach(([G, need, rw], i) =>
@@ -197,7 +219,7 @@
       stage: 1, phase: 'wait', timer: o.wait, speed: o.speed, time: 0,
       gold: o.gold0, gems: 0, lives: DIFFS[o.diff].lv, lives0: DIFFS[o.diff].lv, slots: new Array(NS).fill(null), en: [], toSpawn: 0, spawnT: 0, cur: null,
       uid: 1, eid: 1, up: JOBS.map(() => [0, 0, 0]), picks: [], spCd: [0, 0, 0, 0, 0], auto: false, autoT: 0, mT: 0,
-      st: { kills: 0, boss: 0, draws: 0, merges: 0, ups: 0, streak: 0, sp: 0, clutch: 0, sellLeg: 0, konami: 0, hidden: 0, shiny: 0, golden: 0 }, leaked: false,
+      st: { kills: 0, boss: 0, draws: 0, merges: 0, ups: 0, streak: 0, sp: 0, clutch: 0, sellLeg: 0, konami: 0, hidden: 0, shiny: 0, golden: 0, sells: 0, quick: 0, bossFast: 0, infSt: 0, spk1: 0, spk2: 0, spk3: 0, spk4: 0, spk5: 0 }, leaked: false,
       mdone: {}, mready: {}, dps: [], ev: [], over: null,
     };
   }
@@ -268,6 +290,7 @@
     const u = g.slots[i]; if (!u) return 0;
     const v = 40 * Math.pow(2, u.g);
     if (u.g === 5) g.st.sellLeg = 1;
+    g.st.sells++;
     g.slots[i] = null; g.gold += v; ev(g, 'sell', { i, v });
     return v;
   }
@@ -344,7 +367,7 @@
     const e = {
       id: g.eid++, mon: S.mon, boss: S.boss, last: S.last, d: 0, x, y, hp: S.hp, max: S.hp, sh: S.sh, shMax: S.sh,
       spd: S.spd, tr: S.tr, rad: S.ex ? 48 : S.boss ? 40 : S.tr.giant ? 28 : 22, wave: true, special: 0, ex: !!S.ex,
-      stunT: 0, immT: 0, poT: 0, poD: 0, poSrc: null, slT: 0, slM: 1, vuT: 0, vuM: 0, dead: false,
+      t0: g.time, stunT: 0, immT: 0, poT: 0, poD: 0, poSrc: null, slT: 0, slM: 1, vuT: 0, vuM: 0, dead: false,
     };
     Object.assign(e, o);
     g.en.push(e);
@@ -375,10 +398,11 @@
     if (e.golden) { g.gold += 1000; g.st.golden++; ev(g, 'golden', { x: e.x, y: e.y }); toast(g, '💰 황금 몬스터 처치! +1000골드'); }
     if (e.special) {
       const S = SPECIAL[e.special - 1];
-      g.gold += S.gold; g.st.sp++; toast(g, '특수보스 ' + e.special + '단계 처치! +' + S.gold + '골드');
+      g.gold += S.gold; g.st.sp++; g.st['spk' + e.special]++; toast(g, '특수보스 ' + e.special + '단계 처치! +' + S.gold + '골드');
     } else if (e.boss) {
       g.st.boss++;
       if (g.lives === 1) g.st.clutch = 1;
+      if (g.time - e.t0 <= 10) g.st.bossFast = 1;
       if (e.ex) { g.trueEnd = true; toast(g, '진짜 최종 보스 처치!!'); }
       const G = Math.min(5, Math.floor(g.stage / 10)); // 10→커먼 … 50→레전더리, 무한 모드 60부터 계속 레전더리
       if (G >= 1 && g.stage < g.N) { g.picks.push(G); toast(g, '보스 처치! 선택시민(' + GRADES[G].n + ')을 골라요'); }
@@ -504,11 +528,12 @@
 
   function startWave(g) {
     const S = stageOf(g, g.stage);
-    g.cur = S; g.toSpawn = S.count; g.spawnT = 0; g.phase = 'wave'; g.leaked = false;
+    g.cur = S; g.toSpawn = S.count; g.spawnT = 0; g.phase = 'wave'; g.leaked = false; g.waveT0 = g.time;
     ev(g, 'wave', { s: g.stage, boss: S.boss });
   }
   function clearWave(g) {
     g.gold += g.o.goldStage;
+    if (g.cur && !g.cur.boss && !g.leaked && g.time - g.waveT0 <= 20) g.st.quick = 1;
     g.st.streak = g.leaked ? 0 : g.st.streak + 1;
     g.dps = [];
     g.slots.forEach(u => { if (u && (u.dmg || u.kl)) g.dps.push({ j: u.j, G: u.g, dmg: u.dmg, kl: u.kl }); if (u) u.dmg = u.kl = 0; });
@@ -520,7 +545,7 @@
       g.stage++; g.phase = 'wait'; g.timer = g.o.wait;
       ev(g, 'extra'); toast(g, '목숨을 하나도 잃지 않았어요… 진짜 최종 보스가 깨어납니다!');
     } else if (g.stage >= g.N) end(g, 'win');
-    else { g.stage++; g.phase = 'wait'; g.timer = g.o.wait; }
+    else { g.stage++; g.phase = 'wait'; g.timer = g.o.wait; if (g.o.mode) g.st.infSt = g.stage; }
   }
 
   function counts(g) {
@@ -542,7 +567,7 @@
       if (reached(g, m.id)) continue;
       if (m.k === 'seat') {
         if (!g.o.seat || (m.prev && !reached(g, m.prev)) || c[seatJob(g.o.seat)][m.G] < m.need) continue;
-      } else if (m.k === 'secret' ? !m.ok(g, c) : m.k === 'combo' ? !m.ok(c) : g.st[m.key] < m.goal) continue;
+      } else if (m.k === 'secret' || m.k === 'chal' ? !m.ok(g, c) : m.k === 'combo' ? !m.ok(c) : g.st[m.key] < m.goal) continue;
       g.mready[m.id] = 1;
       ev(g, 'mission', { m });
       toast(g, '미션 달성: ' + m.n + ' → 미션 칸에서 [받기]');

@@ -127,4 +127,18 @@ for (const [diff, seed] of [[0, 1], [1, 2], [3, 3]]) {
   h.en[0].golden = true; h.en[0].d = TD.L - 1; TD.step(h, TD.STEP);
   assert(h.lives === 50, '황금 몬스터는 놓쳐도 목숨 그대로');
 }
+// 추가 미션: 근접 부대(조합), 판매·특수보스 단계(누적), 부자(도전), 무한 도달
+{
+  const g = TD.create({ seed: 21 });
+  for (const j of [0, 5, 7]) { TD.test.place(g, j, 2); TD.test.place(g, j, 2); }
+  TD.test.give(g, 5000, 0);
+  TD.test.place(g, 3, 0); TD.sell(g, g.slots.findIndex(u => u && u.g === 0)); // 노멀 하나만 판매
+  TD.summonSpecial(g, 0); TD.test.killAll(g);
+  TD.step(g, TD.STEP);
+  for (const id of ['c19', 'x3', 'spk1']) assert(g.mready[id], '미션 ' + id);
+  assert(g.st.sells === 1 && !g.mready.sell10, '판매 누적');
+  const f = TD.create({ seed: 22, mode: 1 }); f.st.infSt = 70; TD.step(f, TD.STEP);
+  assert(f.mready.inf70 && !f.mready.inf80, '무한 70 도달');
+  console.log('미션 수: ' + TD.MISSIONS.length);
+}
 console.log('OK');

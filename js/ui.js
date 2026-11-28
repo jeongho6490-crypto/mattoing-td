@@ -505,10 +505,10 @@
       }).join('')).join('')}</div>`);
 
     // 미션: 달성(받기 대기)은 맨 위 + 받기 버튼
-    const allM = T.MISSIONS.filter(m => m.k !== 'seat' || g.o.seat), sj = g.o.seat ? T.seatJob(g.o.seat) : 0;
+    const allM = T.MISSIONS.filter(m => (m.k !== 'seat' || g.o.seat) && (!m.inf || g.o.mode)), sj = g.o.seat ? T.seatJob(g.o.seat) : 0;
     const ready = allM.filter(m => g.mready[m.id]), nReady = k => ready.filter(m => m.k === k).length;
     const ms = allM.filter(m => misTab === 'done' ? g.mdone[m.id] : m.k === misTab).sort((x, y) => !!g.mready[y.id] - !!g.mready[x.id]);
-    const tabs = [['combo', '조합'], ['cum', '누적']].concat(g.o.seat ? [['seat', '자리']] : [], [['secret', '???'], ['done', '완료']]);
+    const tabs = [['combo', '조합'], ['chal', '도전'], ['cum', '누적']].concat(g.o.seat ? [['seat', '자리']] : [], [['secret', '???'], ['done', '완료']]);
     $('bClaim').classList.toggle('hidden', !ready.length); $('nClaim').textContent = ready.length;
     setH($('misPanel'), `<h3>미션 <span class="muted">${Object.keys(g.mdone).length}/${allM.length}</span>${ready.length ? ` <button class="claim" data-act="claimAll">모두 받기 ${ready.length}</button>` : ''}</h3>
       <div class="tabs">${tabs.map(([k, n]) => `<button data-act="tab" data-tab="${k}" class="${misTab === k ? 'cur' : ''}">${n}${nReady(k) ? ` <b class="dot">${nReady(k)}</b>` : ''}</button>`).join('')}</div>
