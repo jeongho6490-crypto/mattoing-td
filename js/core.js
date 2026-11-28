@@ -6,7 +6,7 @@
   'use strict';
   // 맵: 한 번에 한 판이라 '지금 맵'을 모듈 변수로 두고 useMap(id)로 바꿔 끼움 (TDMAP 객체도 같은 걸 고쳐 씀)
   const M = root.TDMAP;
-  let PTS, SEGS, L, SLOTS, NS, LIT, ORDER;
+  let PTS, SEGS, L, SLOTS, NS, LIT, ORDER, ZGS = new Set();
   function useMap(id) {
     const m = (root.TDMAPS || [])[id] || (root.TDMAPS || [])[0];
     if (m) Object.assign(M, m);
@@ -15,13 +15,17 @@
       const a = PTS[i], b = PTS[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
       SEGS.push({ x0: a[0], y0: a[1], x1: b[0], y1: b[1], len, start: L }); L += len;
     }
-    SLOTS = M.SLOTS; NS = SLOTS.length;
+    SLOTS = M.SLOTS; NS = SLOTS.length; ZGS = new Set(M.ZG || []); // 🌌 무중력 길 칸
     LIT = SLOTS.map(([x, y]) => M.LAMPS.some(([lx, ly]) => Math.hypot(x - lx, y - ly) <= M.lampR)); // 등불 근처 칸: 밤(등불 마을은 늘) 사거리 +10%
     ORDER = SLOTS.map((_, i) => i).sort((a, b) => // 뽑은 유닛은 판 가운데 칸부터 채움
       Math.hypot(SLOTS[a][0] - M.W / 2, SLOTS[a][1] - M.H / 2) - Math.hypot(SLOTS[b][0] - M.W / 2, SLOTS[b][1] - M.H / 2));
     if (root.TD) Object.assign(root.TD, { L, PTS, SLOTS, NS, ORDER, LIT, LAMP_R: M.lampR, mapId: M.id });
   }
   useMap(M.id || 0);
+  const inZG = (x, y) => ZGS.size > 0 && ZGS.has(Math.floor(x / M.CW) + ',' + Math.floor(y / M.CH));
+  // 🧪 몬스터 연구: 그 몬스터를 모든 판 합쳐 많이 잡을수록 주는 피해 증가 (단계는 판 시작 때 o.res 로 받음)
+  const RES_N = [0, 100, 500, 2000], RES_NB = [0, 3, 10, 30], RES_B = [0, 0.03, 0.06, 0.1];
+  const resLv = (n, boss) => { const T = boss ? RES_NB : RES_N; let l = 0; while (l < 3 && n >= T[l + 1]) l++; return l; };
   function posAt(d) {
     if (d <= 0) return [PTS[0][0], PTS[0][1]];
     for (const s of SEGS) if (d <= s.start + s.len) { const t = (d - s.start) / s.len; return [s.x0 + (s.x1 - s.x0) * t, s.y0 + (s.y1 - s.y0) * t]; }
@@ -630,6 +634,7 @@
     if (e.tr.evade && !o.noEvade && g.rng() < 0.25) return;
     if (e.tr.armor && !o.noArmor) a = Math.max(a * 0.25, a - (8 + 1.8 * g.stage) * (g.buff.armorHalf ? 0.5 : 1));
     if (e.vuT > 0) a *= 1 + e.vuM;
+    const rl = g.o.res && g.o.res[e.mon]; if (rl) a *= 1 + RES_B[rl];
     if (o.bossM && e.boss) a *= o.bossM;
     let dealt = a;
     if (e.sh > 0 && !o.noShield) {
@@ -903,7 +908,7 @@
       if (e.vuT > 0) e.vuT -= dt;
       if (e.poT > 0) { e.poT -= dt; hit(g, e, e.poD * dt, { noEvade: 1, noArmor: 1 }, e.poSrc); if (e.dead) continue; }
       else if (e.tr.regen && e.hp < e.max) e.hp = Math.min(e.max, e.hp + e.max * 0.025 * dt);
-      if (e.stunT <= 0) e.d += e.spd * (e.slT > 0 ? e.slM : 1) * (e.tr.rage && e.hp < e.max * 0.5 ? 1.6 : 1) * spdM * dt;
+      if (e.stunT <= 0) e.d += e.spd * (e.slT > 0 ? e.slM : 1) * (e.tr.rage && e.hp < e.max * 0.5 ? 1.6 : 1) * (inZG(e.x, e.y) ? 0.7 : 1) * spdM * dt;
       const sk = e.boss && !e.special && BOSS_SK[e.mon];
       if (sk && (e.skT = (e.skT || 0) + dt) >= sk.cd) { e.skT = 0; sk.f(g, e); ev(g, 'bossSkill', { x: e.x, y: e.y, n: sk.n }); }
       if (e.heal && (e.hlT = (e.hlT || 0) + dt) >= 3) { // 🍄 치유 버섯
@@ -1011,6 +1016,6 @@
     W: M.W, H: M.H, L, PTS, SLOTS, NS, ORDER, LIT, LAMP_R: M.lampR, mapId: M.id, useMap, buy, SHOP, star, midnight, CARDS, RAR, cardText, chooseCard, rerollCards, WEATHER, weather, weatherAt, gust, BOSS_SK, drawCost, posAt, STEP: 1 / 30,
     JOBS, GRADES, DIFFS, SPEEDS, TRAITS, MONS, SPECIAL, SP_CD, UPG, MISSIONS,
     create, step, draw, draw10, mergeSame, mergeRandom, mergeAll, sell, swap, upgrade, upCost, pick, summonSpecial,
-    ustat, counts, rewardText, seatJob, claim, claimAll, stageOf, canHidden, hidCost, unlockHidden, secret, HID_MUL, RAIN_MUL, snap, unsnap, test, NEWMOB, invHid, FISH, fish, hasPond,
+    ustat, counts, rewardText, seatJob, claim, claimAll, stageOf, canHidden, hidCost, unlockHidden, secret, HID_MUL, RAIN_MUL, snap, unsnap, test, NEWMOB, invHid, FISH, fish, hasPond, inZG, RES_N, RES_NB, RES_B, resLv,
   };
 })(window);

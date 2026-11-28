@@ -709,6 +709,100 @@
     }
   }
 
+  // ---------- 맵: 우주 정거장 ----------
+  function spaceMap() {
+    const cv = mk(M.W, M.H), c = cv.getContext('2d'), { CW, CH, W, H } = M, R = rnd(31337);
+    const FX = CW, FY = CH, FW = CW * 15, FH = CH * 11, PW = CW * 0.84;
+    c.lineJoin = c.lineCap = 'round';
+    const glowAt = (x, y, r, col) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
+    // 1) 우주: 짙은 남색 + 성운 + 별
+    { const g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#0b0f2e'); g.addColorStop(1, '#1a0b36'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
+    for (const [x, y, r, col] of [[W * 0.12, H * 0.18, 420, 'rgba(130,70,220,.30)'], [W * 0.9, H * 0.8, 460, 'rgba(40,130,230,.28)'], [W * 0.62, H * 0.05, 320, 'rgba(230,80,170,.22)']]) glowAt(x, y, r, col);
+    for (let i = 0; i < 1100; i++) { const z = R() < 0.06 ? 2.6 : 1.4; c.fillStyle = `rgba(255,255,${200 + R() * 55},${0.35 + R() * 0.65})`; c.fillRect(R() * W, R() * H, z, z); }
+    for (let i = 0; i < 14; i++) sparkle(c, R() * W, R() * H, 4 + R() * 4, 'rgba(255,255,240,.85)');
+    // 행성 (왼쪽 아래 고리 행성, 오른쪽 위 작은 달)
+    { const x = 30, y = H - 30, r = 120, g = c.createRadialGradient(x + 30, y - 40, 10, x, y, r); g.addColorStop(0, '#ffb27a'); g.addColorStop(1, '#9a3d5c');
+      c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+      c.strokeStyle = 'rgba(255,220,170,.55)'; c.lineWidth = 8; ell(c, x, y, r * 1.6, r * 0.35, -0.35); c.stroke(); }
+    { const x = W - 46, y = 40, r = 30, g = c.createRadialGradient(x - 8, y - 8, 2, x, y, r); g.addColorStop(0, '#e8f0ff'); g.addColorStop(1, '#7f8fb8'); c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+      c.fillStyle = 'rgba(80,90,130,.4)'; for (const [dx, dy, q] of [[-8, 4, 6], [9, -6, 4], [6, 10, 3]]) { c.beginPath(); c.arc(x + dx, y + dy, q, 0, 7); c.fill(); } }
+    // 2) 정거장 바닥: 금속 판 + 판 이음매 + 테두리 불빛
+    c.save(); c.shadowColor = 'rgba(90,200,255,.5)'; c.shadowBlur = 30; rr(c, FX - 10, FY - 10, FW + 20, FH + 20, 34); c.fillStyle = '#596682'; c.fill(); c.restore();
+    rr(c, FX - 10, FY - 10, FW + 20, FH + 20, 34); c.strokeStyle = '#a8b8d8'; c.lineWidth = 3; c.stroke();
+    c.save(); rr(c, FX, FY, FW, FH, 26); c.clip();
+    { const g = c.createLinearGradient(0, FY, 0, FY + FH); g.addColorStop(0, '#3c4866'); g.addColorStop(1, '#2b3450'); c.fillStyle = g; c.fillRect(FX, FY, FW, FH); }
+    for (let i = 0; i < 2500; i++) { c.fillStyle = R() < 0.5 ? 'rgba(255,255,255,.04)' : 'rgba(0,0,0,.08)'; c.fillRect(FX + R() * FW, FY + R() * FH, 2 + R() * 6, 1); } // 긁힌 금속결
+    c.strokeStyle = 'rgba(10,15,30,.45)'; c.lineWidth = 2;
+    for (let x = FX; x <= FX + FW; x += CW) { c.beginPath(); c.moveTo(x, FY); c.lineTo(x, FY + FH); c.stroke(); }
+    for (let y = FY; y <= FY + FH; y += CH) { c.beginPath(); c.moveTo(FX, y); c.lineTo(FX + FW, y); c.stroke(); }
+    c.restore();
+    const per = 2 * (FW + FH);
+    for (let k = 0; k < 64; k++) { // 테두리 불빛
+      const d = k / 64 * per;
+      const [x, y] = d < FW ? [FX + d, FY - 10] : d < FW + FH ? [FX + FW + 10, FY + d - FW] : d < 2 * FW + FH ? [FX + FW - (d - FW - FH), FY + FH + 10] : [FX - 10, FY + FH - (d - 2 * FW - FH)];
+      if (Math.abs(x - M.PATH[0][0]) < CW * 0.6 && y < FY) continue; // 입구 자리는 비움
+      glowAt(x, y, 9, k % 4 === 0 ? 'rgba(255,90,120,.9)' : 'rgba(110,230,255,.85)'); c.fillStyle = '#fff'; c.fillRect(x - 1, y - 1, 2, 2);
+    }
+    // 3) 칸: 빛나는 받침판 + 모서리 볼트
+    for (const [x, y, w, h] of M.SLOTS) {
+      rr(c, x - w / 2 + 6, y - h / 2 + 6, w - 12, h - 12, 12);
+      const g = c.createLinearGradient(0, y - h / 2, 0, y + h / 2); g.addColorStop(0, 'rgba(150,190,255,.20)'); g.addColorStop(1, 'rgba(150,190,255,.07)');
+      c.fillStyle = g; c.fill(); c.strokeStyle = 'rgba(140,200,255,.42)'; c.lineWidth = 2; c.stroke();
+      c.fillStyle = 'rgba(200,220,255,.55)';
+      for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { c.beginPath(); c.arc(x + dx * (w / 2 - 13), y + dy * (h / 2 - 13), 2.2, 0, 7); c.fill(); }
+    }
+    // 4) 길: 어두운 통로 + 가운데 빛줄 + 양옆 유도등
+    const line = ctx => { ctx.beginPath(); M.PATH.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); };
+    c.save(); c.translate(0, 6); line(c); c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = PW + 18; c.stroke(); c.restore();
+    line(c); c.strokeStyle = '#8b97b3'; c.lineWidth = PW + 14; c.stroke();
+    line(c); c.strokeStyle = '#1b2236'; c.lineWidth = PW; c.stroke();
+    line(c); c.strokeStyle = '#263050'; c.lineWidth = PW - 16; c.stroke();
+    c.save(); c.shadowColor = '#4fe0ff'; c.shadowBlur = 14; line(c); c.strokeStyle = 'rgba(90,225,255,.55)'; c.lineWidth = 4; c.stroke(); c.restore();
+    alongPath(34, (x, y, dx, dy) => { for (const k of [-1, 1]) glowAt(x - dy * k * (PW / 2 - 5), y + dx * k * (PW / 2 - 5), 7, 'rgba(120,235,255,.8)'); });
+    alongPath(120, (x, y, dx, dy, d) => {
+      if (d < 80 || d > TD.L - 70) return;
+      c.save(); c.translate(x, y); c.rotate(Math.atan2(dy, dx)); c.strokeStyle = 'rgba(150,240,255,.6)'; c.lineWidth = 4; c.beginPath(); c.moveTo(-7, -11); c.lineTo(6, 0); c.lineTo(-7, 11); c.stroke(); c.restore();
+    });
+    // 4-1) 무중력 구간: 보랏빛 + 별가루 + 점선 테두리
+    for (const k of M.ZG || []) {
+      const [cx, cy] = k.split(',').map(Number), x = cx * CW, y = cy * CH;
+      c.fillStyle = 'rgba(170,90,255,.30)'; c.fillRect(x, y + CH * 0.1, CW, CH * 0.8);
+      for (let i = 0; i < 5; i++) sparkle(c, x + R() * CW, y + CH * 0.15 + R() * CH * 0.7, 2 + R() * 3, 'rgba(230,200,255,.9)');
+    }
+    if (M.ZG && M.ZG.length) {
+      const xs = M.ZG.map(k => +k.split(',')[0]), cy = +M.ZG[0].split(',')[1], x0 = Math.min(...xs) * CW, x1 = (Math.max(...xs) + 1) * CW;
+      c.strokeStyle = 'rgba(210,150,255,.8)'; c.lineWidth = 2; c.setLineDash([10, 7]); c.strokeRect(x0 + 2, cy * CH + CH * 0.1, x1 - x0 - 4, CH * 0.8); c.setLineDash([]);
+    }
+    // 5) 운석 칸
+    for (const [cx, cy, k] of M.DECO || []) if (k === 'M') {
+      const x = (cx + 0.5) * CW, y = (cy + 0.5) * CH, r = 28 + R() * 6;
+      glowAt(x, y, r * 1.5, 'rgba(255,120,60,.25)');
+      c.beginPath(); for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2, q = r * (0.8 + R() * 0.25); c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q * 0.85); } c.closePath();
+      const g = c.createRadialGradient(x - r * 0.3, y - r * 0.3, 2, x, y, r); g.addColorStop(0, '#9b8a7c'); g.addColorStop(1, '#4a3c36'); c.fillStyle = g; c.fill();
+      c.strokeStyle = 'rgba(255,140,70,.7)'; c.lineWidth = 2; c.stroke();
+      c.fillStyle = 'rgba(40,30,28,.55)'; for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(x + (R() - 0.5) * r, y + (R() - 0.5) * r * 0.8, 3 + R() * 5, 0, 7); c.fill(); }
+    }
+    // 6) 출구: 소용돌이 차원문 (파란 빛은 화면에서 따로)
+    { const [ex, ey] = M.EXIT;
+      for (let k = 4; k >= 0; k--) { c.beginPath(); c.arc(ex, ey, 22 + k * 5, 0, 7); c.fillStyle = k % 2 ? '#5b2ca0' : '#2a1660'; c.fill(); }
+      c.strokeStyle = '#c9a6ff'; c.lineWidth = 3; c.beginPath(); c.arc(ex, ey, 44, 0, 7); c.stroke(); }
+    // 7) 입구: 에어록 문 (노랑·검정 줄무늬)
+    { const gx = M.PATH[0][0], gw = PW / 2 + 14;
+      for (const k of [-1, 1]) { c.fillStyle = '#8d97ad'; c.fillRect(gx + k * gw - 8, 0, 16, CH * 0.95); c.strokeStyle = '#3a4152'; c.lineWidth = 2; c.strokeRect(gx + k * gw - 8, 0, 16, CH * 0.95); }
+      c.save(); rr(c, gx - gw - 14, 8, gw * 2 + 28, 18, 5); c.clip();
+      for (let x = gx - gw - 40, n = 0; x < gx + gw + 40; x += 16, n++) { c.fillStyle = n % 2 ? '#ffcf3a' : '#22242c'; c.beginPath(); c.moveTo(x, 8); c.lineTo(x + 8, 8); c.lineTo(x + 26, 26); c.lineTo(x + 18, 26); c.fill(); }
+      c.restore(); }
+    // 8) 정거장 밖 인공위성
+    for (const [x, y] of [[CW * 0.45, CH * 4], [W - CW * 0.45, CH * 7.5], [CW * 6, H - CH * 0.45], [CW * 11, CH * 0.45]]) {
+      c.save(); c.translate(x, y); c.rotate(R() * 6);
+      c.fillStyle = '#5b8de0'; c.fillRect(-26, -6, 16, 12); c.fillRect(10, -6, 16, 12); c.strokeStyle = '#2c4e8c'; c.strokeRect(-26, -6, 16, 12); c.strokeRect(10, -6, 16, 12);
+      c.fillStyle = '#d8dde8'; c.fillRect(-9, -8, 18, 16); c.fillStyle = '#ff5a6e'; c.beginPath(); c.arc(0, -10, 2.5, 0, 7); c.fill(); c.restore();
+    }
+    { const g = c.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, W * 0.72); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,20,.5)'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
+    cache.map = cv; cache.mapId = M.id;
+    return cv;
+  }
+
   // 실제 시각이 밤(22시~6시)이면 밤 맵. 주소에 ?night=1 / ?day=1 로 강제 가능
   // 크리스마스(12/24~25): 산타 모자 몬스터 + 선물상자 몬스터 (?xmas=1 로 강제)
   const XMAS = /[?&]xmas=1/.test(location.search) || (new Date().getMonth() === 11 && [24, 25].includes(new Date().getDate()));
@@ -717,6 +811,7 @@
   const NIGHT = /[?&]night=1/.test(location.search) || (!/[?&]day=1/.test(location.search) && (new Date().getHours() >= 22 || new Date().getHours() < 6));
   function map() {
     if (cache.map && cache.mapId === M.id) return cache.map; // 맵마다 다시 그림
+    if (M.space) return spaceMap(); // 우주는 밤·겨울 덧칠 없이
     const cv = mk(M.W, M.H), c = cv.getContext('2d'), { CW, CH, W, H } = M, R = rnd(20261128);
     const FX = CW, FY = CH, FW = CW * 15, FH = CH * 11, PW = CW * 0.84;
     c.lineJoin = c.lineCap = 'round';

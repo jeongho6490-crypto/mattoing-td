@@ -93,7 +93,7 @@
     '<b>🃏 웨이브 카드</b>: 보스 스테이지를 넘길 때마다 카드 3장 중 1장을 골라요. 일반·<span style="color:#8fc0ff">희귀</span>·<span style="color:#ffd34d">전설</span>·<span style="color:#d0a8ff">도박</span>(위험+보상) 등급이 있고, 보석 10으로 다시 뽑을 수 있어요(판당 3번). 같은 직업 카드 3장이면 세트 효과! 단체전에서는 관전 화면 아래 이모지로 <b>응원</b>을 보낼 수 있어요.',
     '<b>맵</b>은 3가지예요: 숲속 정원(기본), 지그재그 계곡(길 짧음·칸 많음), 등불 마을(칸 적음·등불 칸 늘 사거리 +10%). 판마다 <b>✨ 축복 칸</b> 3곳(공격력 +20%)이 생기고, 7스테이지마다 <b>🏪 떠돌이 상인</b>이 와서 골드로 물건을 팔아요(입구 옆 상인을 누르거나 위쪽 버튼).',
     '<b>보스 기술</b>: 보스마다 기술이 있어요(분열·소환·순간이동·흡혈·돌 껍질·블루스크린). 오른쪽 몬스터 정보에서 미리 확인하세요. <b>날씨</b>는 10스테이지마다 바뀌어요: 🌧️ 비 · 🌫️ 안개 · 🌬️ 바람 · ⛈️ 뇌우 · 🌨️ 눈(겨울).',
-    '<b>새 몬스터</b> (5스테이지부터 가끔): 🟢 분열 슬라임(잡으면 작게 두 번 갈라짐) · 🍄 치유 버섯(주변 몬스터 회복, 독에 걸리면 못 받음, 잡으면 +100골드) · 🌫️ 투명 유령(가끔 투명해져서 안 맞음, 잡으면 보석 +5). <b>🎣 등불 마을</b>에서는 연못을 누르면 스테이지마다 한 번 낚시를 할 수 있어요. 물고기 13종(달빛 오징어는 밤에만)은 도감에 모여요. <b>😡 복수 몬스터</b>: 놓친 몬스터는 다음 웨이브에 체력 1.5배로 다시 와요(💢 최대 3단계). 잡으면 보너스 골드! 위쪽 <b>🎨 버튼</b>으로 화면 테마(수채화·네온)를 바꿀 수 있어요.',
+    '<b>새 몬스터</b> (5스테이지부터 가끔): 🟢 분열 슬라임(잡으면 작게 두 번 갈라짐) · 🍄 치유 버섯(주변 몬스터 회복, 독에 걸리면 못 받음, 잡으면 +100골드) · 🌫️ 투명 유령(가끔 투명해져서 안 맞음, 잡으면 보석 +5). <b>🎣 등불 마을</b>에서는 연못을 누르면 스테이지마다 한 번 낚시를 할 수 있어요. 물고기 13종(달빛 오징어는 밤에만)은 도감에 모여요. <b>😡 복수 몬스터</b>: 놓친 몬스터는 다음 웨이브에 체력 1.5배로 다시 와요(💢 최대 3단계). 잡으면 보너스 골드! <b>🧪 몬스터 연구</b>: 같은 몬스터를 많이 잡을수록 다음 판부터 그 몬스터에게 피해가 늘어요(도감에서 확인). <b>🚀 우주 정거장</b> 맵은 운석 칸을 못 쓰고, 🌌 무중력 구간에선 몬스터가 30% 느려져요. 위쪽 <b>🎨 버튼</b>으로 화면 테마(수채화·네온)를 바꿀 수 있어요.',
     '사거리가 짧은 또잉이는 길 가까운 칸에, 긴 또잉이는 가운데 칸에 두면 좋아요.',
     '<b>밤(밤 10시~아침 6시)</b>에는 밤 맵이 돼요. 🏮 등불 근처 칸은 사거리 +10%, 🌕 보스는 체력 +25% 대신 선택시민 2번, 🦉 반딧불 유령(등불이나 마우스 불빛 근처에서만 잘 보임)은 보석 +10, ⭐ 별똥별을 누르면 보석 +5 (한 판에 5개면 소원!). 밤 12시 정각엔 무언가 나타나요…',
     '<b>조작</b>: 클릭 = 선택, 끌기 = 자리 바꾸기 · <kbd>Q</kbd> 뽑기 · <kbd>E</kbd> 10번 뽑기 · <kbd>D</kbd> 같은 합성 · <kbd>A</kbd> 랜덤 합성 · <kbd>W</kbd> 판매 · <kbd>S</kbd> 한꺼번에 합성 · <kbd>R</kbd> 자동 합성 · <kbd>P</kbd> 일시정지 · <kbd>Esc</kbd> 선택 해제',
@@ -135,7 +135,7 @@
     HAudio.init();
     localStorage.setItem('mttd-nick', $('oNick').value.trim());
     const co = cleanOpt(opt || readOpt('o')); setMap(co.map);
-    g = T.create(Object.assign(co, { test, seat: seat ? Math.max(1, Math.min(10, seat | 0)) : 0, night: ART.NIGHT, xmas: ART.XMAS, winter: ART.WINTER, wseed: opt && Number.isFinite(+opt.wseed) ? +opt.wseed >>> 0 : undefined }));
+    g = T.create(Object.assign(co, { test, seat: seat ? Math.max(1, Math.min(10, seat | 0)) : 0, res: resTable(), night: ART.NIGHT, xmas: ART.XMAS, winter: ART.WINTER, wseed: opt && Number.isFinite(+opt.wseed) ? +opt.wseed >>> 0 : undefined }));
     g.pets = pets; g.cumK = g.cumD = g.cumS = g.cumB = 0; star = null; starT = 20 + Math.random() * 40;
     earn('newbie'); if (ART.NIGHT) earn('night'); if (ART.WINTER) earn('snowman');
     if (ART.XMAS) { earn('xmas'); setTimeout(() => toast('🎄 메리 크리스마스! 오늘은 선물상자 몬스터가 자주 나와요'), 600); }
@@ -525,7 +525,8 @@
       if (e.boss && !boss) boss = e;
       // 걸을 때 통통 + 가는 방향 바라보기 (기절 중엔 멈춤)
       const nx = T.posAt(e.d + 3)[0], flip = nx < e.x - 0.5 ? -1 : 1, hop = e.stunT > 0 ? 0 : Math.sin(t * 11 + e.id * 1.7);
-      c.save(); c.translate(e.x, e.y + sz * 0.36);
+      const fl = T.inZG(e.x, e.y) ? 12 + Math.sin(t * 2.5 + e.id) * 7 : 0; // 🌌 무중력: 둥실
+      c.save(); c.translate(e.x, e.y + sz * 0.36 - fl);
       c.scale(flip * (1 - hop * 0.04), 1 + hop * 0.06);
       if (e.stunT > 0) c.globalAlpha = 0.75;
       if (e.inv) { c.globalAlpha *= invA; c.filter = 'saturate(.3) brightness(1.4)'; }
@@ -622,7 +623,7 @@
       c.strokeStyle = gr; c.lineWidth = 5; c.beginPath(); c.moveTo(x, y); c.lineTo(x - star.dx * 0.25, y - star.dy * 0.25); c.stroke();
       c.globalAlpha = a; glow(x, y, 26, '#fff6b0'); c.globalAlpha = 1;
     }
-    drawWeather(c, t);
+    if (!M.space) drawWeather(c, t); // 우주엔 비·눈 없음
     drawMascot(c, t);
     if (g.shop) { // 🏪 입구 옆 상인 또잉이 (누르면 가게)
       const [sx, sy] = shopPos(), b = Math.abs(Math.sin(t * 3)) * 4;
@@ -875,7 +876,7 @@
     const nextBoss = Math.ceil(g.stage / 10) * 10;
     setH($('monPanel'), `<h3>${g.phase === 'wave' ? '지금 웨이브' : '다음 웨이브'} · ${S.ex ? 'EX 스테이지' : S.s + '스테이지'}</h3>
       <div class="mon"><img src="${mimg(S.mon)}" alt=""><div><div class="name">${mon.name}${S.star ? ' <span style="color:var(--gold)">★' + S.star + '</span>' : ''}${S.ex ? ' <span style="color:#ff6bff">진짜 최종 보스</span>' : S.boss ? ' <span style="color:var(--bad)">보스</span>' + (g.night ? ' <span style="color:#ffe9a8">🌕 보름달</span>' : '') : ''}</div>
-      <div class="muted">체력 ${fmt(S.hp)}${S.sh ? ' · 보호막 ' + fmt(S.sh) : ''} · 속도 ${Math.round(S.spd)} · ${S.count}마리</div></div></div>
+      <div class="muted">체력 ${fmt(S.hp)}${S.sh ? ' · 보호막 ' + fmt(S.sh) : ''} · 속도 ${Math.round(S.spd)} · ${S.count}마리</div>${g.o.res && g.o.res[S.mon] ? `<div style="color:#9fe4ff">🧪 연구 ${g.o.res[S.mon]}단계 · 주는 피해 +${Math.round(T.RES_B[g.o.res[S.mon]] * 100)}%</div>` : ''}</div></div>
       <ul class="traits">${tr.length ? tr.map(k => `<li>${T.TRAITS[k].i} <b>${T.TRAITS[k].n}</b> ${T.TRAITS[k].d}</li>`).join('') : '<li class="muted">특성 없음</li>'}</ul>
       ${S.boss && T.BOSS_SK[S.mon] ? `<div style="margin-top:6px;color:#ffb3c8">⚠️ 보스 기술 <b>${T.BOSS_SK[S.mon].n}</b> · ${T.BOSS_SK[S.mon].d}</div>` : ''}
       ${nextBoss <= g.N && !S.boss ? `<div class="muted" style="margin-top:6px">다음 보스: ${nextBoss}스테이지 ${T.MONS[T.stageOf(g, nextBoss).mon].name}${T.BOSS_SK[T.stageOf(g, nextBoss).mon] ? ' (기술: ' + T.BOSS_SK[T.stageOf(g, nextBoss).mon].n + ')' : ''}</div>` : ''}
@@ -976,7 +977,8 @@
     xmas: ['🎄', '메리 또잉마스', '크리스마스(12/24~25)에 1판'], santa: ['🎅', '산타 도우미', '모든 판 합쳐 선물상자 몬스터 10개 열기 (크리스마스)'],
     dexU: ['🧑‍🔬', '또잉이 박사', '도감의 또잉이 50칸 모두 채우기'], dexM: ['🔬', '몬스터 박사', '도감의 일반 몬스터 60종 모두 잡기'],
     fullBus: ['👥', '만원 버스', '5명 이상 단체전 1판 끝까지'], silver: ['🥈', '아깝다', '단체전 최종 순위 2등 3번'], host5: ['🎤', '방장님', '방을 만들어 단체전 5판 끝까지'],
-    goldFish: ['🐟', '황금 낚시꾼', '등불 마을 연못에서 황금 물고기나 아기 고래 낚기'], grudge3: ['😤', '앙금 청산', '3단계(💢💢💢) 복수 몬스터 처치'], painter: ['🖌️', '화가', '화면 테마(수채화·네온) 모두 써 보기'],
+    goldFish: ['🐟', '황금 낚시꾼', '등불 마을 연못에서 황금 물고기나 아기 고래 낚기'], research: ['🧪', '몬스터 연구가', '몬스터 하나를 연구 3단계까지 (도감에서 확인)'], space: ['🚀', '우주 비행사', '우주 정거장 맵 클리어'],
+    grudge3: ['😤', '앙금 청산', '3단계(💢💢💢) 복수 몬스터 처치'], painter: ['🖌️', '화가', '화면 테마(수채화·네온) 모두 써 보기'],
     dexF: ['🎣', '물고기 박사', '도감의 낚시 13종 모두 낚기 (달빛 오징어는 밤에만)'],
   };
   const NM_TIER = n => n >= 35 ? 4 : n >= 25 ? 3 : n >= 15 ? 2 : n >= 5 ? 1 : 0; // 칭호 개수 → 이름 색 (동·은·금·무지개)
@@ -1011,7 +1013,7 @@
     const won = g.over === 'win' && !g.o.mode && g.o.hpPct >= 100;
     if (!g.o.test && !g.o.mode) { if (won) { if (bump('mttd-winstreak') >= 3) earn('streak3'); } else localStorage.setItem('mttd-winstreak', 0); }
     if (!won) return;
-    earn('clear'); if (g.lives === g.lives0) earn('flawless'); if (!g.st.ups) earn('bare');
+    earn('clear'); if (g.lives === g.lives0) earn('flawless'); if (!g.st.ups) earn('bare'); if (M.space) earn('space');
     earn(['', '', '', 'hell', 'nightmare', 'extreme'][g.o.diff]);
     if (!g.o.test) {
       let cl = []; try { cl = JSON.parse(localStorage.getItem('mttd-cleared')) || []; } catch (e) { }
@@ -1048,7 +1050,9 @@
 
   // 📖 도감: 만든 또잉이(직업×등급 + 히든)와 잡은 몬스터를 이 브라우저에 기록. 못 본 건 실루엣
   let DEX; try { DEX = JSON.parse(localStorage.getItem('mttd-dex')) || {}; } catch (e) { DEX = {}; }
-  DEX.u = DEX.u || {}; DEX.m = DEX.m || {}; DEX.v = DEX.v || {}; DEX.f = DEX.f || {};
+  DEX.u = DEX.u || {}; DEX.m = DEX.m || {}; DEX.v = DEX.v || {}; DEX.f = DEX.f || {}; DEX.k = DEX.k || {};
+  const resLvOf = id => T.resLv(DEX.k[id] || 0, !!T.MONS[id].boss);
+  const resTable = () => { const r = {}; for (const m of T.MONS.slice(1)) { const l = resLvOf(m.id); if (l) r[m.id] = l; } return r; };
   const dexFKeys = () => Object.keys(T.FISH).filter(k => k !== 'miss');
   let dexDirty = false;
   const DEX_V = [['golden', '💰', '황금 몬스터'], ['fake', '👻', '가짜 또잉이'], ['ghost', '🦉', '반딧불 유령'], ['gift', '🎁', '선물상자'],
@@ -1070,6 +1074,11 @@
   function dexKill(e) {
     if (!g || g.o.test) return;
     if (e.v) { if (!DEX.v[e.v]) { DEX.v[e.v] = 1; dexDirty = true; } } else if (e.mon && !DEX.m[e.mon]) { DEX.m[e.mon] = 1; dexDirty = true; }
+    if (e.mon) { // 🧪 연구: 모든 판 합친 처치 수
+      const b = !!T.MONS[e.mon].boss, l0 = T.resLv(DEX.k[e.mon] || 0, b); DEX.k[e.mon] = (DEX.k[e.mon] || 0) + 1; dexDirty = true;
+      const l1 = T.resLv(DEX.k[e.mon], b);
+      if (l1 > l0) { toast(`🧪 ${T.MONS[e.mon].name} 연구 ${l1}단계! 다음 판부터 이 몬스터에게 피해 +${Math.round(T.RES_B[l1] * 100)}%`); HAudio.sys('mission'); if (l1 >= 3) earn('research'); }
+    }
   }
   function showDex(tab) {
     const [u, un, m, mn] = dexCount(), sil = 'style="filter:brightness(0) opacity(.35)"';
@@ -1077,11 +1086,12 @@
       ? `<table class="dex"><tr><th></th>${T.GRADES.slice(0, 6).map(G => `<th style="color:${G.c}">${G.n}</th>`).join('')}</tr>${T.JOBS.map((J, j) => `<tr><td style="color:${ART.JOB_COL[j]}">${J.n}</td>${[0, 1, 2, 3, 4, 5].map(G => `<td><img src="${uimg(j, G)}" ${DEX.u[j + '_' + G] ? `title="${T.GRADES[G].n} ${J.n}"` : sil + ' title="???"'}></td>`).join('')}</tr>`).join('')}</table>
         <div class="dexrow">${[6, 7].map(G => `<span><img src="${uimg(0, G)}" ${DEX.u['h_' + G] ? '' : sil}> ${DEX.u['h_' + G] ? gName(0, G) : '???'}</span>`).join('')}</div>`
       : tab === 'f' ? `<div class="dexgrid">${dexFKeys().map(k => { const F = T.FISH[k], rw = T.rewardText(F[2]); return `<span title="${DEX.f[k] ? F[1] + ' · ' + (rw || '꽝') + (F[5] ? ' · 밤에만' : '') : '???'}"><b style="font-size:40px;${DEX.f[k] ? '' : 'filter:brightness(0) opacity(.35)'}">${F[0]}</b><small>${DEX.f[k] ? F[1] : '???'}</small></span>`; }).join('')}</div>`
-      : `<div class="dexgrid">${T.MONS.slice(1).map(mo => `<span title="${DEX.m[mo.id] ? esc(mo.name) : '???'}"><img src="${mimg(mo.id)}" ${DEX.m[mo.id] ? '' : sil}><small>${DEX.m[mo.id] ? esc(mo.name) : '???'}</small></span>`).join('')}
+      : `<div class="dexgrid">${T.MONS.slice(1).map(mo => { const l = resLvOf(mo.id), n = DEX.k[mo.id] || 0, nx = (mo.boss ? T.RES_NB : T.RES_N)[l + 1];
+          return `<span class="${l ? 'res' + l : ''}" title="${DEX.m[mo.id] ? esc(mo.name) + ` · ${n.toLocaleString()}마리 처치` + (l ? ` · 연구 ${l}단계 (피해 +${Math.round(T.RES_B[l] * 100)}%)` : '') + (nx ? ` · 다음 단계까지 ${(nx - n).toLocaleString()}마리` : ' · 연구 완료!') : '???'}"><img src="${mimg(mo.id)}" ${DEX.m[mo.id] ? '' : sil}>${l ? `<i class="rl">🧪${l}</i>` : ''}<small>${DEX.m[mo.id] ? esc(mo.name) : '???'}</small></span>`; }).join('')}
         ${DEX_V.map(([k, i, n]) => `<span><b style="font-size:40px;${DEX.v[k] ? '' : 'filter:brightness(0) opacity(.35)'}">${i}</b><small>${DEX.v[k] ? n : '???'}</small></span>`).join('')}</div>`;
     openModal('dex', `<h2>📖 도감</h2>
       <div class="tabs"><button data-act="dex" data-tab="u" class="${tab === 'u' ? 'cur' : ''}">또잉이 ${u}/${un}</button><button data-act="dex" data-tab="m" class="${tab === 'm' ? 'cur' : ''}">몬스터 ${m}/${mn}</button><button data-act="dex" data-tab="f" class="${tab === 'f' ? 'cur' : ''}">🎣 물고기 ${dexFKeys().filter(k => DEX.f[k]).length}/${dexFKeys().length}</button></div>
-      <div class="dexbody">${body}</div><p class="muted">이 브라우저에 저장돼요 · 테스트 모드는 기록 안 됨</p>
+      ${tab === 'm' ? '<p class="muted" style="margin:0 0 6px">🧪 연구: 같은 몬스터를 모든 판 합쳐 100 · 500 · 2,000마리 잡으면(보스는 3 · 10 · 30) 다음 판부터 그 몬스터에게 피해 +3 · 6 · 10%</p>' : ''}<div class="dexbody">${body}</div><p class="muted">이 브라우저에 저장돼요 · 테스트 모드는 기록 안 됨</p>
       <div class="row" style="margin-top:10px"><button data-act="close">닫기</button></div>`);
   }
 

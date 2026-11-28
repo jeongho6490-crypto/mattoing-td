@@ -192,3 +192,7 @@ table.final tr.me{background:rgba(255,143,177,.12)}
 /* 🎨 화면 테마 */
 #cv[data-theme=water]{filter:saturate(.8) contrast(.88) brightness(1.08)}
 #cv[data-theme=neon]{filter:saturate(1.6) contrast(1.1)}
+/* 🧪 몬스터 연구 */
+.dexgrid span{position:relative}
+.dexgrid .rl{position:absolute;top:0;right:4px;font-style:normal;font-size:11px;font-weight:700;background:#1d3a5a;color:#9fe4ff;border-radius:8px;padding:0 4px}
+.dexgrid .res3 .rl{background:#ffd34d;color:#3a2a00}

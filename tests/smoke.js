@@ -284,7 +284,7 @@ for (const [diff, seed] of [[0, 1], [1, 2], [3, 3]]) {
 }
 // 맵 3종: 칸 수·길 길이, 봇이 쉬움에서 10스테이지 이상, 축복 칸 3곳, 상인
 {
-  for (const id of [1, 2]) {
+  for (const id of [1, 2, 3]) {
     TD.useMap(id);
     assert(TD.mapId === id && TD.NS > 60 && TD.L > 3000 && TD.ORDER.length === TD.NS && TD.LIT.length === TD.NS, '맵 ' + id);
     const g = play(0, 100 + id);
@@ -337,5 +337,21 @@ for (const [diff, seed] of [[0, 1], [1, 2], [3, 3]]) {
   const e = g.en.find(e => e.grudge === 1);
   assert(e && e.max === 150 && !e.tr.split && e.wave, '다음 웨이브에 1.5배로 옴');
   const gold0 = g.gold; TD.test.killAll(g); assert(g.gold === gold0 + 100, '복수 몬스터 +100');
+}
+// 🌌 우주 정거장 무중력 + 🧪 몬스터 연구
+{
+  TD.useMap(3);
+  const zx = (5 + 0.5) * 85, zy = (11 + 0.5) * 83.5; assert(TD.inZG(zx, zy) && !TD.inZG(2.5 * 85, 5.5 * 83.5), '무중력 칸');
+  const run = d0 => { const g = TD.create({ seed: 1 }); g.phase = 'wave'; g.cur = TD.stageOf(g, 1); g.toSpawn = 0;
+    const [x, y] = TD.posAt(d0); g.en.push({ id: 1, mon: 1, boss: false, d: d0, x, y, hp: 1e9, max: 1e9, sh: 0, shMax: 0, spd: 100, tr: {}, rad: 22, wave: true, t0: 0, stunT: 0, immT: 0, poT: 0, slT: 0, vuT: 0, dead: false });
+    for (let n = 0; n < 15; n++) TD.step(g, TD.STEP); return g.en[0].d - d0; };
+  let dz = -1; for (let d = 0; d < TD.L; d += 20) { const [x, y] = TD.posAt(d); if (TD.inZG(x, y) && TD.inZG(...TD.posAt(d + 60))) { dz = d; break; } }
+  assert(dz > 0 && Math.abs(run(dz) / run(300) - 0.7) < 0.02, '무중력에선 30% 느림');
+  TD.useMap(0);
+  assert(TD.resLv(99) === 0 && TD.resLv(100) === 1 && TD.resLv(2000) === 3 && TD.resLv(10, true) === 2, '연구 단계');
+  const hp = res => { const g = TD.create({ seed: 1, res }); g.en.push({ id: 1, mon: 5, boss: false, d: 10, x: 0, y: 0, hp: 1000, max: 1000, sh: 0, shMax: 0, spd: 0, tr: {}, rad: 22, wave: false, t0: 0, stunT: 0, immT: 0, poT: 0, slT: 0, vuT: 0, dead: false });
+    TD.test.place(g, 4, 0); g.slots.forEach(u => u && (u.cd = 0)); g.phase = 'x'; let n = 0; while (g.en[0].hp === 1000 && n++ < 300) TD.step(g, TD.STEP); return 1000 - g.en[0].hp; };
+  const h0 = hp(null), h3 = hp({ 5: 3 });
+  assert(h0 > 0 && Math.abs(h3 / h0 - 1.1) < 1e-9, '연구 3단계 +10% ' + h0 + ' ' + h3); // 거너는 거리 상관없이 쏨
 }
 console.log('OK');
