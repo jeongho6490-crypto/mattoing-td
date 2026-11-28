@@ -188,3 +188,9 @@ table.final tr.me{background:rgba(255,143,177,.12)}
 .fishbar .fz{position:absolute;top:6px;bottom:6px;border-radius:17px;background:rgba(95,214,138,.75)}
 .fishbar .fz i{position:absolute;left:33%;right:33%;top:0;bottom:0;border-radius:10px;background:#ffd34d}
 .fishbar .fm{position:absolute;top:50%;transform:translate(-50%,-50%);font-size:30px;line-height:1}
+
+/* 🎨 화면 테마 */
+#cv[data-theme=retro]{filter:saturate(1.35) contrast(1.15)}
+#cv[data-theme=water]{filter:saturate(.8) contrast(.88) brightness(1.08)}
+#cv[data-theme=noir]{filter:grayscale(1) contrast(1.3) sepia(.15)}
+#cv[data-theme=neon]{filter:saturate(1.6) contrast(1.1)}

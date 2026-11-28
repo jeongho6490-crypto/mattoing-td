@@ -375,7 +375,7 @@
       mascJ: o.seed % 8, mascT: 40, boltT: 12, mapId: M.id, bless: [], shop: null, potT: 0,
       uid: 1, eid: 1, up: JOBS.map(() => [0, 0, 0]), picks: [], spCd: [0, 0, 0, 0, 0], auto: false, autoT: 0, mT: 0,
       st: { kills: 0, boss: 0, draws: 0, merges: 0, ups: 0, streak: 0, sp: 0, clutch: 0, sellLeg: 0, konami: 0, hidden: 0, shiny: 0, golden: 0, sells: 0, quick: 0, bossFast: 0, infSt: 0, spk1: 0, spk2: 0, spk3: 0, spk4: 0, spk5: 0, maxU: 0, bossLeak: 0, lucky: 0, fake: 0, rainbow: 0, shadow: 0, ghost: 0, stars: 0, midnight: 0, midKill: 0, gifts: 0, cardsUsed: 0 }, leaked: false,
-      mdone: {}, mready: {}, dps: [], ev: [], over: null, seen: {}, fishS: 0,
+      mdone: {}, mready: {}, dps: [], ev: [], over: null, seen: {}, fishS: 0, gq: [], gqN: [], gqT: 0,
     };
     blessSlots(g);
     return g;
@@ -646,7 +646,8 @@
   function kill(g, e, src) {
     e.dead = true; e.hp = 0;
     g.st.kills++; if (src) src.kl++;
-    ev(g, 'kill', { x: e.x, y: e.y, boss: e.boss, mon: e.mon, v: e.golden ? 'golden' : e.fake ? 'fake' : e.ghost ? 'ghost' : e.gift ? 'gift' : e.slime != null ? 'slime' : e.heal ? 'heal' : e.inv ? 'inv' : '' });
+    ev(g, 'kill', { x: e.x, y: e.y, boss: e.boss, mon: e.mon, v: e.golden ? 'golden' : e.fake ? 'fake' : e.ghost ? 'ghost' : e.gift ? 'gift' : e.slime != null ? 'slime' : e.heal ? 'heal' : e.inv ? 'inv' : e.grudge ? 'grudge' : '' });
+    if (e.grudge) { const gd = 100 * e.grudge; g.gold += gd; ev(g, 'grudgeKill', { x: e.x, y: e.y, lv: e.grudge }); ev(g, 'bonus', { x: e.x, y: e.y, s: '😡 +' + gd + ' 💰' }); }
     if (e.heal) { g.gold += 100; ev(g, 'bonus', { x: e.x, y: e.y, s: '+100 💰' }); }
     if (e.inv) { g.gems += 5; ev(g, 'bonus', { x: e.x, y: e.y, s: '💎+5' }); }
     if (e.slime > 0) for (let k = 0; k < 2; k++) {
@@ -794,6 +795,10 @@
     if (e.ghost || e.gift) return; // 반딧불 유령·선물상자는 조용히 사라짐
     if (e.midnight) { toast(g, '자정의 박쥐 왕이 날아갔어요 (목숨은 그대로)'); return; }
     if (e.boss) g.st.bossLeak++;
+    else if ((e.grudge || 0) < 3 && g.gqN.length < 5) { // 😡 놓친 몬스터는 다음 웨이브에 더 세져서 다시 옴 (최대 3단계, 웨이브당 5마리)
+      const tr = Object.assign({}, e.tr); delete tr.split;
+      g.gqN.push({ mon: e.mon, hp: e.max * 1.5, spd: e.spd * 1.1, tr, lv: (e.grudge || 0) + 1 });
+    }
     g.lives -= e.boss ? 10 : 1; g.leaked = true;
     ev(g, 'leak', { boss: e.boss });
     if (e.boss && e.last) end(g, 'lose');
@@ -804,6 +809,8 @@
   function startWave(g) {
     const S = stageOf(g, g.stage);
     g.cur = S; g.toSpawn = S.count; g.spawnT = 0; g.phase = 'wave'; g.leaked = false; g.waveT0 = g.time;
+    g.gq = g.gqN; g.gqN = []; g.gqT = 2;
+    if (g.gq.length) toast(g, `😡 지난 웨이브에 놓친 몬스터 ${g.gq.length}마리가 더 세져서 복수하러 와요! (잡으면 보너스 골드)`);
     if (g.shop && g.stage > g.shop.s) { g.shop = null; ev(g, 'merchantLeave'); toast(g, '🏪 상인이 떠났어요'); }
     ev(g, 'wave', { s: g.stage, boss: S.boss });
   }
@@ -884,6 +891,10 @@
         g.toSpawn--; g.spawnT += g.cur.gap;
       }
     }
+    if (g.phase === 'wave' && g.gq.length && (g.gqT -= dt) <= 0) {
+      const q = g.gq.shift(); g.gqT = 1.5;
+      const e = spawnE(g, { mon: q.mon, boss: false, last: false, hp: q.hp, sh: 0, spd: q.spd, tr: q.tr }, { grudge: q.lv }); e.rad = 22 + 4 * q.lv;
+    }
     const spdM = (1 - g.buff.slow) * (g.buff.rush ? 1.1 : 1) * wxSpd(g);
     for (const e of g.en) {
       if (e.dead) continue;
@@ -917,7 +928,7 @@
       if (u.cd <= 0) u.cd = attack(g, u, i) ? u.cd + 1 / ustat(g, u).rate : 0;
     }
     if (g.en.some(e => e.dead)) g.en = g.en.filter(e => !e.dead);
-    if (g.phase === 'wave' && g.toSpawn === 0 && !g.en.some(e => e.wave)) clearWave(g);
+    if (g.phase === 'wave' && g.toSpawn === 0 && !g.gq.length && !g.en.some(e => e.wave)) clearWave(g);
     for (let k = 0; k < 5; k++) if (g.spCd[k] > 0) g.spCd[k] -= dt;
     if (weather(g) === 'storm' && (g.boltT -= dt) <= 0) { // ⛈️ 번개
       g.boltT = 12;

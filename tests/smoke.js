@@ -325,4 +325,17 @@ for (const [diff, seed] of [[0, 1], [1, 2], [3, 3]]) {
   assert(!got.squid && got.whale && got.boot && got.gold, '낮엔 오징어 없음, 나머진 다 나옴 ' + Object.keys(got));
   g.night = true; for (let n = 0; n < 300; n++) { g.stage++; got[TD.fish(g, 2)] = 1; } assert(got.squid, "밤 오징어"); TD.useMap(0);
 }
+// 😡 복수하는 몬스터: 놓치면 다음 웨이브에 1.5배로 다시 옴, 잡으면 100×단계 골드
+{
+  const g = TD.create({ seed: 11 }); g.stage = 3; g.cur = TD.stageOf(g, 3); g.phase = 'wave'; g.toSpawn = 0;
+  const [x, y] = TD.posAt(TD.L - 1);
+  g.en.push({ id: g.eid++, mon: 3, boss: false, d: TD.L - 1, x, y, hp: 100, max: 100, sh: 0, shMax: 0, spd: 200, tr: { split: 1 }, rad: 22, wave: true, t0: 0, stunT: 0, immT: 0, poT: 0, slT: 0, vuT: 0, dead: false });
+  TD.step(g, TD.STEP); assert(g.lives === 49 && g.gqN.length === 1 && g.gq.length === 0, '놓치면 다음 웨이브 줄에');
+  for (let n = 0; n < 30 && g.phase === 'wave'; n++) TD.step(g, TD.STEP);
+  assert(g.phase === 'wait', '이번 웨이브엔 안 나옴');
+  TD.test.startNow(g); for (let n = 0; n < 80; n++) TD.step(g, TD.STEP);
+  const e = g.en.find(e => e.grudge === 1);
+  assert(e && e.max === 150 && !e.tr.split && e.wave, '다음 웨이브에 1.5배로 옴');
+  const gold0 = g.gold; TD.test.killAll(g); assert(g.gold === gold0 + 100, '복수 몬스터 +100');
+}
 console.log('OK');
