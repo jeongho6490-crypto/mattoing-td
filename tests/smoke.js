@@ -20,6 +20,7 @@ function play(diff, seed) {
     for (let i = 0; i < TD.NS; i++) if (g.slots[i] && g.slots[i].g < 5 && g.slots.filter(u => u && u.g === g.slots[i].g).length >= 3) TD.mergeRandom(g, i);
     for (let j = 0; j < 8; j++) for (let k = 0; k < 3; k++) if (g.gems >= TD.upCost(g, j, k)) TD.upgrade(g, j, k);
     for (let k = 0; k < 5; k++) if (g.spCd[k] <= 0 && g.stage > 10 * (k + 1)) TD.summonSpecial(g, k);
+    TD.claimAll(g);
     while (g.picks.length && TD.pick(g, 4));
     if (g.phase === 'wait') g.timer = 0;
     for (let n = 0; n < 30; n++) TD.step(g, TD.STEP);
@@ -42,7 +43,11 @@ for (const [diff, seed] of [[0, 1], [1, 2], [3, 3]]) {
 {
   const g = TD.create({ seat: 3, seed: 5 }), solo = TD.create({ seed: 5 });
   for (const x of [g, solo]) { for (let k = 0; k < 7; k++) TD.test.place(x, 2, 1); TD.step(x, TD.STEP); }
-  assert(g.mdone.s0 && !g.mdone.s1 && !solo.mdone.s0, '자리 미션');
+  assert(g.mready.s0 && !g.mdone.s0 && !g.mready.s1 && !solo.mready.s0, '자리 미션 달성');
+  const gold = g.gold, gems = g.gems, n = TD.claimAll(g);
+  assert(g.mdone.s0 && !g.mready.s0 && g.gold === gold + 400 && n >= 1, '받기 → 보상');
+  assert(!TD.claim(g, 's0'), '두 번 받기 불가');
+  assert.strictEqual(g.gems, gems + Object.keys(g.mdone).reduce((a, id) => a + (TD.MISSIONS.find(m => m.id === id).rw.gems || 0), 0), '보석 보상');
 }
 // 판 압축 왕복
 {

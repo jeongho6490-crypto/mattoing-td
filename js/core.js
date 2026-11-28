@@ -178,7 +178,7 @@
       gold: o.gold0, gems: 0, lives: 50, slots: new Array(NS).fill(null), en: [], toSpawn: 0, spawnT: 0, cur: null,
       uid: 1, eid: 1, up: JOBS.map(() => [0, 0, 0]), picks: [], spCd: [0, 0, 0, 0, 0], auto: false, autoT: 0, mT: 0,
       st: { kills: 0, boss: 0, draws: 0, merges: 0, ups: 0, streak: 0, sp: 0 }, leaked: false,
-      mdone: {}, dps: [], ev: [], over: null,
+      mdone: {}, mready: {}, dps: [], ev: [], over: null,
     };
   }
   const ev = (g, t, o) => g.ev.push(Object.assign({ t }, o));
@@ -479,20 +479,30 @@
     if (rw.pick != null) p.push('선택시민(' + GRADES[rw.pick].n + ')');
     return p.join(' + ');
   }
+  // 달성하면 mready(받기 대기) → 플레이어가 받기를 눌러야 보상(mdone)
+  const reached = (g, id) => g.mdone[id] || g.mready[id];
   function checkMissions(g) {
     const c = counts(g);
     for (const m of MISSIONS) {
-      if (g.mdone[m.id]) continue;
+      if (reached(g, m.id)) continue;
       if (m.k === 'seat') {
-        if (!g.o.seat || (m.prev && !g.mdone[m.prev]) || c[seatJob(g.o.seat)][m.G] < m.need) continue;
+        if (!g.o.seat || (m.prev && !reached(g, m.prev)) || c[seatJob(g.o.seat)][m.G] < m.need) continue;
       } else if (m.k === 'combo' ? !m.ok(c) : g.st[m.key] < m.goal) continue;
-      g.mdone[m.id] = 1;
-      g.gold += m.rw.gold || 0; g.gems += m.rw.gems || 0;
-      if (m.rw.pick != null) g.picks.push(m.rw.pick);
+      g.mready[m.id] = 1;
       ev(g, 'mission', { m });
-      toast(g, '미션 완료: ' + m.n + ' → ' + rewardText(m.rw));
+      toast(g, '미션 달성: ' + m.n + ' → 미션 칸에서 [받기]');
     }
   }
+  function claim(g, id) {
+    const m = MISSIONS.find(x => x.id === id);
+    if (!m || !g.mready[id] || g.over) return false;
+    delete g.mready[id]; g.mdone[id] = 1;
+    g.gold += m.rw.gold || 0; g.gems += m.rw.gems || 0;
+    if (m.rw.pick != null) g.picks.push(m.rw.pick);
+    ev(g, 'claim', { m });
+    return true;
+  }
+  const claimAll = g => Object.keys(g.mready).filter(id => claim(g, id)).length;
 
   function step(g, dt) {
     if (g.over) return;
@@ -563,6 +573,6 @@
     W: M.W, H: M.H, L, PTS, SLOTS, NS, ORDER, posAt, STEP: 1 / 30,
     JOBS, GRADES, DIFFS, SPEEDS, TRAITS, MONS, SPECIAL, SP_CD, UPG, MISSIONS,
     create, step, draw, draw10, mergeSame, mergeRandom, mergeAll, sell, swap, upgrade, upCost, pick, summonSpecial,
-    ustat, counts, rewardText, seatJob, snap, unsnap, test,
+    ustat, counts, rewardText, seatJob, claim, claimAll, snap, unsnap, test,
   };
 })(window);

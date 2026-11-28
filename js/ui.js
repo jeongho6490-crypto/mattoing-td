@@ -240,7 +240,9 @@
         case 'toast': toast(e.msg); break;
         case 'draw': HAudio.sys('draw'); slotFx(e.i, '#ffffff'); break;
         case 'merge': if (!e.quiet) HAudio.sys('merge'); if (e.i != null) slotFx(e.i, T.GRADES[e.G].c); break;
-        case 'sell': case 'up': case 'mission': case 'clear': HAudio.sys(e.t); break;
+        case 'sell': case 'up': case 'clear': HAudio.sys(e.t); break;
+        case 'mission': HAudio.sys('draw'); break;
+        case 'claim': HAudio.sys('mission'); toast('보상 받음: ' + T.rewardText(e.m.rw)); break;
         case 'wave': HAudio.sys(e.boss ? 'boss' : 'wave'); if (e.boss) toast('보스 등장! ' + T.MONS[g.cur.mon].name); break;
         case 'special': HAudio.sys('boss'); break;
         case 'win': case 'lose': HAudio.sys(e.t); showResult(); break;
@@ -437,17 +439,20 @@
         return `<button data-act="up" data-j="${j}" data-k="${k}" ${max || g.gems < cost ? 'disabled' : ''} title="${k ? U[0] + ': ' + U[1] : '공격력 +15%/단계 (무제한)'}">${k ? U[0] + ' ' + lv + '/5' : '+' + lv * 15 + '%'}<br><small>${max ? '최대' : '💎 ' + cost}</small></button>`;
       }).join('')).join('')}</div>`);
 
-    // 미션
+    // 미션: 달성(받기 대기)은 맨 위 + 받기 버튼
     const allM = T.MISSIONS.filter(m => m.k !== 'seat' || g.o.seat), sj = g.o.seat ? T.seatJob(g.o.seat) : 0;
-    const ms = allM.filter(m => misTab === 'done' ? g.mdone[m.id] : m.k === misTab);
+    const ready = allM.filter(m => g.mready[m.id]), nReady = k => ready.filter(m => m.k === k).length;
+    const ms = allM.filter(m => misTab === 'done' ? g.mdone[m.id] : m.k === misTab).sort((x, y) => !!g.mready[y.id] - !!g.mready[x.id]);
     const tabs = [['combo', '조합'], ['cum', '누적']].concat(g.o.seat ? [['seat', '자리']] : [], [['done', '완료']]);
-    setH($('misPanel'), `<h3>미션 <span class="muted">${Object.keys(g.mdone).length}/${allM.length}</span></h3>
-      <div class="tabs">${tabs.map(([k, n]) => `<button data-act="tab" data-tab="${k}" class="${misTab === k ? 'cur' : ''}">${n}</button>`).join('')}</div>
+    $('bClaim').classList.toggle('hidden', !ready.length); $('nClaim').textContent = ready.length;
+    setH($('misPanel'), `<h3>미션 <span class="muted">${Object.keys(g.mdone).length}/${allM.length}</span>${ready.length ? ` <button class="claim" data-act="claimAll">모두 받기 ${ready.length}</button>` : ''}</h3>
+      <div class="tabs">${tabs.map(([k, n]) => `<button data-act="tab" data-tab="${k}" class="${misTab === k ? 'cur' : ''}">${n}${nReady(k) ? ` <b class="dot">${nReady(k)}</b>` : ''}</button>`).join('')}</div>
       <ul class="mis">${ms.map(m => {
-        const done = g.mdone[m.id], v = m.k === 'cum' ? Math.min(g.st[m.key], m.goal) : m.k === 'seat' ? Math.min(cnt[sj][m.G], m.need) : 0;
-        const d = m.k === 'seat' ? `${T.GRADES[m.G].n} ${T.JOBS[sj].n} ${m.need}마리${m.prev && !g.mdone[m.prev] ? ' (앞 단계 먼저)' : ''}` : m.d;
+        const done = g.mdone[m.id], rd = g.mready[m.id], v = m.k === 'cum' ? Math.min(g.st[m.key], m.goal) : m.k === 'seat' ? Math.min(cnt[sj][m.G], m.need) : 0;
+        const d = m.k === 'seat' ? `${T.GRADES[m.G].n} ${T.JOBS[sj].n} ${m.need}마리${m.prev && !g.mdone[m.prev] && !g.mready[m.prev] ? ' (앞 단계 먼저)' : ''}` : m.d;
         const goal = m.k === 'seat' ? m.need : m.goal;
-        return `<li class="${done && misTab !== 'done' ? 'done' : ''}"><div class="mn">${done ? '✔ ' : ''}${m.n}</div><div class="muted">${d}</div><div class="rw">${T.rewardText(m.rw)}</div>${m.k !== 'combo' && !done ? `<div class="bar"><i style="width:${v / goal * 100}%"></i></div>` : ''}</li>`;
+        return `<li class="${rd ? 'ready' : done && misTab !== 'done' ? 'done' : ''}"><div class="mrow"><div><div class="mn">${done ? '✔ ' : ''}${m.n}</div><div class="muted">${d}</div><div class="rw">${T.rewardText(m.rw)}</div></div>
+          ${rd ? `<button class="claim" data-act="claim" data-id="${m.id}">받기</button>` : ''}</div>${m.k !== 'combo' && !done && !rd ? `<div class="bar"><i style="width:${v / goal * 100}%"></i></div>` : ''}</li>`;
       }).join('') || '<li class="muted">아직 없어요</li>'}</ul>`);
   }
 
@@ -535,6 +540,8 @@
       case 'sp': T.summonSpecial(g, +d.k); break;
       case 'pick': if (T.pick(g, +d.j)) showPicks(); break;
       case 'picks': showPicks(); break;
+      case 'claim': T.claim(g, d.id); break;
+      case 'claimAll': T.claimAll(g); break;
       case 'find': sel = g.slots.findIndex(u => u && u.j === +d.j && u.g === +d.g); break;
       case 'dps': showDps(); break;
       case 'help': showHelp(); break;
