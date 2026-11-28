@@ -952,7 +952,7 @@
       ? `<table class="dex"><tr><th></th>${T.GRADES.slice(0, 6).map(G => `<th style="color:${G.c}">${G.n}</th>`).join('')}</tr>${T.JOBS.map((J, j) => `<tr><td style="color:${ART.JOB_COL[j]}">${J.n}</td>${[0, 1, 2, 3, 4, 5].map(G => `<td><img src="${uimg(j, G)}" ${DEX.u[j + '_' + G] ? `title="${T.GRADES[G].n} ${J.n}"` : sil + ' title="???"'}></td>`).join('')}</tr>`).join('')}</table>
         <div class="dexrow">${[6, 7].map(G => `<span><img src="${uimg(0, G)}" ${DEX.u['h_' + G] ? '' : sil}> ${DEX.u['h_' + G] ? gName(0, G) : '???'}</span>`).join('')}</div>`
       : `<div class="dexgrid">${T.MONS.slice(1).map(mo => `<span title="${DEX.m[mo.id] ? esc(mo.name) : '???'}"><img src="${mimg(mo.id)}" ${DEX.m[mo.id] ? '' : sil}><small>${DEX.m[mo.id] ? esc(mo.name) : '???'}</small></span>`).join('')}
-        ${DEX_V.map(([k, i, n]) => `<span><b style="font-size:40px;${DEX.v[k] ? '' : 'filter:grayscale(1) opacity(.35)'}">${i}</b><small>${DEX.v[k] ? n : '???'}</small></span>`).join('')}</div>`;
+        ${DEX_V.map(([k, i, n]) => `<span><b style="font-size:40px;${DEX.v[k] ? '' : 'filter:brightness(0) opacity(.35)'}">${i}</b><small>${DEX.v[k] ? n : '???'}</small></span>`).join('')}</div>`;
     openModal('dex', `<h2>📖 도감</h2>
       <div class="tabs"><button data-act="dex" data-tab="u" class="${tab === 'u' ? 'cur' : ''}">또잉이 ${u}/${un}</button><button data-act="dex" data-tab="m" class="${tab === 'm' ? 'cur' : ''}">몬스터 ${m}/${mn}</button></div>
       <div class="dexbody">${body}</div><p class="muted">이 브라우저에 저장돼요 · 테스트 모드는 기록 안 됨</p>
