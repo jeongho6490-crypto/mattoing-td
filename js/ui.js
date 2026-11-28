@@ -98,6 +98,8 @@
     if (test) buildTest();
     closeModal(); renderPanels();
     HAudio.setBgm('normal');
+    spect = false;
+    if (room) room.presence({ pg: room.isHost ? +myP().gn : seenGn, res: null }); // 이번 판 번호 + 결과 초기화
   }
   function toStart() {
     if (room) { room.leave(); room = null; }
@@ -106,7 +108,7 @@
   }
 
   // ---------- 멀티 ----------
-  let room = null, seenGn = 0, watchId = null, lastPres = 0, lastWatch = 0;
+  let room = null, seenGn = 0, watchId = null, lastPres = 0, lastWatch = 0, spect = false, finalShown = -1;
   const PH = { lobby: '대기 중', play: '플레이 중', won: '클리어!', dead: '탈락' };
   const hostP = () => room && Object.values(room.all).find(p => p.h);
   const myP = () => room.all[room.me];
@@ -167,7 +169,7 @@
   let watchPicked = false; // 직접 고른 사람은 유지, 아니면 매번 '나 말고 판이 있는 사람' 우선
   function watchTarget() {
     if (watchPicked && room.all[watchId]) return watchId;
-    const p = ranked().find(p => p.id !== room.me && p.u) || ranked().find(p => p.u);
+    const R = ranked(), p = R.find(p => p.id !== room.me && p.u && p.ph === 'play') || R.find(p => p.id !== room.me && p.u) || R.find(p => p.u);
     return (watchId = p ? p.id : null);
   }
   function renderRoom() {
@@ -175,6 +177,7 @@
       setH($('rpRank'), rankHtml());
       drawBoard($('rpWatchCv'), room.all[watchTarget()]);
       if (modalKind === 'watch') drawBoard($('bigWatchCv'), room.all[watchTarget()]);
+      checkFinal();
     } else if (shown('scLobby')) renderLobby();
   }
   // 다른 사람 판 그리기 (받은 데이터는 믿지 않고 범위 검사)
@@ -201,6 +204,36 @@
     c.fillText(p ? `${String(p.n).slice(0, 8)} · ${+p.st || 0}스테이지 · ❤${+p.lv || 0}${p.ph === 'dead' ? ' · 탈락' : p.ph === 'won' ? ' · 클리어' : ''}` : '관전할 사람이 없어요', 8, h * 0.72);
   }
 
+  function spectBar() {
+    ctx.fillStyle = 'rgba(10,12,30,.75)'; ctx.fillRect(0, T.H - 52, T.W, 52);
+    ctx.fillStyle = '#ff8fb1'; ctx.font = '24px Jua, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('관전 중 · ←/→ 키나 순위판에서 다른 사람 보기 · Esc 내 판으로', T.W / 2, T.H - 18); ctx.textAlign = 'start';
+  }
+  function spectCycle(d) {
+    const ps = ranked().filter(p => p.id !== room.me && p.u);
+    if (!ps.length) return;
+    const i = ps.findIndex(p => p.id === watchTarget());
+    watchId = ps[(i + d + ps.length) % ps.length].id; watchPicked = true; loop.s = 0;
+  }
+  // 이번 판(pg)에 참가한 사람 모두 결과(res)가 나오면 최종 순위 한 번 띄우기
+  const resOf = p => (p.res && typeof p.res === 'object') ? p.res : null;
+  const finalScore = p => { const r = resOf(p); return (r.r === 'win' ? 1e7 : 0) + (+r.st || 0) * 100 + (+r.lv || 0); };
+  function checkFinal() {
+    if (!g || !g.over) return;
+    const pg = myP().pg, ps = ranked().filter(p => p.pg === pg);
+    if (ps.length < 2 || finalShown === pg || !ps.every(resOf)) return;
+    // 동점이면 더 오래 버틴 사람, 그래도 같으면 ID 순 → 모두에게 같은 순위
+    finalShown = pg; showFinal(ps.sort((a, b) => finalScore(b) - finalScore(a) || (+resOf(b).t || 0) - (+resOf(a).t || 0) || (a.id < b.id ? -1 : 1)));
+  }
+  function showFinal(ps) {
+    const medal = ['🥇', '🥈', '🥉'];
+    openModal('final', `<div class="result"><h2>최종 순위</h2>
+      <table class="dps final">${ps.map((p, i) => { const r = resOf(p); return `<tr class="${p.id === room.me ? 'me' : ''}"><td class="rk">${medal[i] || i + 1}</td><td><b>${esc(String(p.n).slice(0, 8))}</b>${p.id === room.me ? ' <span class="tag me">나</span>' : ''}</td>
+        <td>${r.r === 'win' ? '클리어!' : (+r.st || 0) + '스테이지 탈락'}</td><td class="n">❤ ${+r.lv || 0}</td></tr>`; }).join('')}</table>
+      <div class="row center" style="margin-top:14px"><button class="big pink" data-act="tolobby">대기실로</button><button class="big" data-act="close">닫기</button></div></div>`);
+    HAudio.sys('win');
+  }
+
   // ---------- 루프 ----------
   let last = performance.now(), acc = 0;
   function loop(now) {
@@ -212,13 +245,16 @@
         if (n >= 500) acc = 0;
       }
       handleEvents(now);
-      render(dt, now / 1000);
+      if (spect && room) { // 관전 중: 큰 화면에 다른 사람 판
+        if (now - (loop.s || 0) > 100) { loop.s = now; drawBoard(cv, room.all[watchTarget()]); spectBar(); }
+      } else render(dt, now / 1000);
       if (now - (loop.p || 0) > 200) { loop.p = now; renderPanels(); }
     } else if (shown('scStart')) parade(now);
     if (room) {
       if (g && now - lastPres > 600) { // 내 상태는 최대 0.6초마다, 바뀐 값만 나감
         lastPres = now;
-        room.presence(Object.assign({ ph: g.over ? (g.over === 'win' ? 'won' : 'dead') : 'play', sn: g.o.seat, st: g.stage, lv: g.lives, gd: Math.round(g.gold) }, T.snap(g)));
+        room.presence(Object.assign({ ph: g.over ? (g.over === 'win' ? 'won' : 'dead') : 'play', sn: g.o.seat, st: g.stage, lv: g.lives, gd: Math.round(g.gold),
+          res: g.over ? { r: g.over, st: g.stage, lv: g.lives, t: Math.round(g.time) } : null }, T.snap(g)));
       }
       if (now - lastWatch > 120) { lastWatch = now; renderRoom(); }
     }
@@ -485,7 +521,7 @@
     const win = g.over === 'win';
     openModal('result', `<div class="result"><h2>${win ? g.N + '스테이지 돌파!' : '탈락했어요'}</h2>
       <p>${win ? '' : g.stage + '스테이지에서 · '}남은 목숨 ${g.lives} · 처치 ${fmt(g.st.kills)} · 게임 시간 ${mmss(g.time)}</p>
-      ${room ? `<p class="muted">순위는 오른쪽 순위판에서 계속 볼 수 있어요</p><div class="row center"><button class="big pink" data-act="tolobby">대기실로</button><button class="big" data-act="close">판 더 보기</button></div>`
+      ${room ? `<p class="muted">다른 사람이 모두 끝나면 최종 순위를 알려드려요</p><div class="row center"><button class="big pink" data-act="spectate">관전하기</button><button class="big" data-act="tolobby">대기실로</button></div>`
         : `<div class="row center"><button class="big pink" data-act="again">다시 하기</button><button class="big" data-act="exit">처음으로</button></div>`}</div>`);
   }
   function toast(msg) {
@@ -518,7 +554,8 @@
         room.presence({ opt: o, seats, gn: (+myP().gn || 0) + 1, ph: 'play' });
         return start(false, o, seats[room.me]);
       }
-      case 'watch': watchId = d.id; watchPicked = true; lastWatch = 0; return;
+      case 'watch': watchId = d.id; watchPicked = true; lastWatch = 0; loop.s = 0; return;
+      case 'spectate': spect = true; loop.s = 0; closeModal(); return;
       case 'watchBig': openModal('watch', `<h2>관전</h2><canvas id="bigWatchCv" width="1445" height="1086" style="width:100%;border-radius:12px"></canvas><div class="row" style="margin-top:10px"><button data-act="close">닫기</button></div>`); lastWatch = 0; return;
       case 'pause': toast('멀티에서는 일시정지할 수 없어요'); return;
       case 'exit': if (g && (g.over || confirm('대기실로 돌아갈까요? 지금 판은 끝나요'))) toLobby(); return;
@@ -572,6 +609,8 @@
   const KEYS = { KeyQ: 'draw', KeyE: 'draw10', KeyS: 'mergeAll', KeyR: 'auto', KeyD: 'same', KeyA: 'rand', KeyW: 'sell', KeyP: 'pause', Space: 'pause' };
   document.addEventListener('keydown', e => {
     if (!g || (e.target.matches && e.target.matches('input,select,textarea')) || e.repeat && e.code !== 'KeyQ') return;
+    if (spect && room && !modalKind && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) { e.preventDefault(); spectCycle(e.code === 'ArrowLeft' ? -1 : 1); return; }
+    if (e.code === 'Escape' && spect && !modalKind) { spect = false; return; }
     if (e.code === 'Escape') { if (modalKind && modalKind !== 'result') closeModal(); else sel = -1; renderPanels(); return; }
     if (modalKind === 'result') return;
     const a = KEYS[e.code]; // e.code라서 한글 자판이어도 동작
