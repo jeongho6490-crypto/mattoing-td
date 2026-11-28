@@ -1,0 +1,568 @@
+/* ===== 게임 코어 (DOM 사용 금지) =====
+ * 상태 객체 g 하나에 모든 게 들어 있고, step(g, 1/30)으로만 시간이 흐른다.
+ * UI·소리는 g.ev(이벤트 배열)를 읽고 비운다. 결과는 window.TD
+ */
+(function (root) {
+  'use strict';
+  const M = root.TDMAP;
+  const PTS = M.PATH, SEGS = []; let L = 0;
+  for (let i = 0; i < PTS.length - 1; i++) {
+    const a = PTS[i], b = PTS[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    SEGS.push({ x0: a[0], y0: a[1], x1: b[0], y1: b[1], len, start: L }); L += len;
+  }
+  function posAt(d) {
+    if (d <= 0) return [PTS[0][0], PTS[0][1]];
+    for (const s of SEGS) if (d <= s.start + s.len) { const t = (d - s.start) / s.len; return [s.x0 + (s.x1 - s.x0) * t, s.y0 + (s.y1 - s.y0) * t]; }
+    const e = PTS[PTS.length - 1]; return [e[0], e[1]];
+  }
+  const SLOTS = M.SLOTS, NS = SLOTS.length;
+  // 뽑은 유닛은 판 가운데 칸부터 채움
+  const ORDER = SLOTS.map((_, i) => i).sort((a, b) =>
+    Math.hypot(SLOTS[a][0] - M.W / 2, SLOTS[a][1] - M.H / 2) - Math.hypot(SLOTS[b][0] - M.W / 2, SLOTS[b][1] - M.H / 2));
+
+  function rngMaker(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // ---------- 데이터 ----------
+  const JOBS = [
+    { n: '검사', r: 170, as: 1.2, dmg: 12, d: '앞선 적 여러 마리를 한 번에 베요. 보호막에 추가 피해' },
+    { n: '궁수', r: 360, as: 1.5, dmg: 11, d: '멀리서 가장 앞선 적을 쏴요' },
+    { n: '마법사', r: 300, as: 0.9, dmg: 16, d: '맞은 자리에 범위 폭발' },
+    { n: '도적', r: 220, as: 3.2, dmg: 4.5, d: '아주 빠르게 찌르고 치명타가 터져요' },
+    { n: '거너', r: 2600, as: 0.55, dmg: 27, d: '맵 전체에서 체력이 가장 많은 적을 노려요 (보스 킬러)' },
+    { n: '무도가', r: 170, as: 0.9, dmg: 27, d: '묵직한 한 방, 확률로 기절' },
+    { n: '연금술사', r: 250, as: 1.1, dmg: 6, d: '독 지속 피해 + 둔화 + 재생 차단' },
+    { n: '창병', r: 270, as: 1.1, dmg: 10, d: '일직선 관통 + 받는 피해 증가(취약)' },
+  ];
+  const GRADES = [
+    { n: '노멀', c: '#9aa3b2' }, { n: '커먼', c: '#4fbf6a' }, { n: '레어', c: '#4a90f0' },
+    { n: '에픽', c: '#a864f0' }, { n: '유니크', c: '#f0a81c' }, { n: '레전더리', c: '#f0463c' },
+  ];
+  const DIFFS = [
+    { n: '쉬움', m: 0.7, st: 60 }, { n: '보통', m: 1, st: 60 }, { n: '어려움', m: 1.8, st: 60 },
+    { n: '헬', m: 2.4, st: 60 }, { n: '나이트메어', m: 2.8, st: 70 }, { n: '익스트림', m: 3, st: 80 },
+  ];
+  const SPEEDS = [1, 2, 3, 4, 6, 8];
+  const TRAITS = {
+    fast: { i: '⚡', n: '질주', d: '이동속도 ×1.45, 체력 ×0.7' },
+    giant: { i: '🪨', n: '거구', d: '이동속도 ×0.68, 체력 ×1.8' },
+    shield: { i: '🔵', n: '보호막', d: '체력의 60%(보스 50%) 보호막이 먼저 깎여요. 관통 공격은 보호막에 50%만' },
+    regen: { i: '💚', n: '재생', d: '초당 최대체력 2.5% 회복 (독에 걸리면 멈춤)' },
+    armor: { i: '🛡️', n: '장갑', d: '받는 피해 −(6 + 1.6×스테이지), 최소 25%' },
+    evade: { i: '👻', n: '회피', d: '25% 확률로 공격을 피해요' },
+    rage: { i: '🔥', n: '분노', d: '체력 50% 이하에서 이동속도 ×1.6' },
+    split: { i: '🧬', n: '분열', d: '죽으면 작은 몹 2마리(체력 30%), 보스는 5마리(4%)' },
+    swarm: { i: '🐜', n: '무리', d: '마리 수 ×1.7, 체력 ×0.55, 소환 간격이 짧아요' },
+  };
+  // 몬스터: 또잉이 정원에 쳐들어온 말썽꾸러기 18종 × 3단계(기본·무장·정예) + 보스 6.
+  // 1~9는 0~8번 종, 11~19는 9~17번 종의 기본형, 21~39는 무장형, 41~59는 정예형 → 매 라운드 생김새가 다름
+  const ARCH = [
+    [['꼬마 젤리', '젤리 전사', '흑젤리 기사'], 135], [['버섯돌이', '버섯 파수꾼', '독버섯 주술사'], 355],
+    [['도토리', '도토리 투사', '강철 도토리'], 32], [['꼬마 도깨비', '도깨비 몽둥이꾼', '도깨비 장군'], 205],
+    [['딱정버그', '버그 병정', '버그 기사'], 48], [['꿈틀이', '꿈틀이 척후병', '독침 꿈틀이'], 85],
+    [['노이즈', '노이즈 망령', '글리치 망령'], 285], [['태엽 로봇', '태엽 경비병', '고장난 처형봇'], 195],
+    [['렉박쥐', '렉박쥐 사냥꾼', '흡혈 렉박쥐'], 268], [['가시도치', '가시도치 돌격병', '철가시 도치'], 28],
+    [['두더지 광부', '두더지 굴착병', '두더지 대장장이'], 22], [['선인장', '선인장 창잡이', '모래폭풍 선인장'], 118],
+    [['블록', '블록 수문장', '흑요석 블록'], 38], [['돌거북', '돌거북 방패병', '용암 거북'], 165],
+    [['눈뭉치', '눈사람 병사', '서리 눈사람'], 200], [['불씨', '불꽃 정령', '지옥불 정령'], 18],
+    [['그림자', '그림자 자객', '심연 그림자'], 258], [['꼬마 용', '용 기사', '흑룡 새끼'], 2],
+  ];
+  const BOSSES = { 10: [0, '왕젤리'], 20: [4, '버그 대장'], 30: [6, '노이즈 유령왕'], 40: [8, '렉박쥐 군주'], 50: [12, '고대 블록 거인'], 60: [17, '블루스크린 드래곤'] };
+  const MONS = [null];
+  for (let s = 1; s <= 60; s++) {
+    const B = BOSSES[s], dec = Math.floor((s - 1) / 10), a = B ? B[0] : (dec % 2) * 9 + (s - 1) % 10, t = B ? 2 : dec >> 1;
+    MONS.push({ id: s, a, t, boss: !!B, name: B ? B[1] : ARCH[a][0][t], hue: s === 60 ? 222 : (ARCH[a][1] + (t === 1 ? 18 : 0)) % 360 });
+  }
+
+  const SPECIAL = [
+    { hp: 4000, spd: 70, gold: 100, mon: 10 }, { hp: 12000, spd: 65, gold: 300, mon: 20 },
+    { hp: 40000, spd: 60, gold: 500, mon: 30 }, { hp: 100000, spd: 56, gold: 800, mon: 40 },
+    { hp: 280000, spd: 52, gold: 1200, mon: 50 },
+  ];
+  const SP_CD = 300; // 특수보스 단계별 쿨타임 (게임시간 초)
+
+  // 직업 강화 b, c: [이름, 설명, 기본비용]
+  const UPG = [
+    [['연속 베기', '베는 수 +1, 공격력 +20%', 300], ['처형', '체력 30% 이하 적에게 +25%, 공격력 +20%', 400]],
+    [['속사', '공속 +10%, 공격력 +10%', 250], ['관통 사격', '뒤에 있는 적 1마리 더 60% 피해', 500]],
+    [['광역 확대', '폭발 범위 +12%', 300], ['연쇄 폭발', '12% 확률로 한 번 더 폭발(60%)', 450]],
+    [['급소', '치명타 확률 +5%', 250], ['치명상', '치명타 피해 +0.4배', 350]],
+    [['철갑탄', '1장갑·2회피·3보호막 무시, 4~5단계 피해 +20%', 400], ['저격 조준', '보스 피해 +12%', 300]],
+    [['기절 타격', '기절 확률 +4%', 250], ['진동파', '주변 피해 (반경 40+15×단계)', 500]],
+    [['맹독', '독 피해 +25%', 250], ['산성 안개', '독이 주변으로 번짐 (반경 40+20×단계)', 500]],
+    [['넓은 창날', '관통 폭 +10', 300], ['긴 창대', '사거리 +10%', 300]],
+  ];
+  const UP_STEP = [1, 2, 3.5, 5.5, 8];
+  function upCost(g, j, k) {
+    const lv = g.up[j][k], sm = lv < 5 ? UP_STEP[lv] : 8 + 1.5 * (lv - 4);
+    return Math.max(1, Math.round(0.5 * (k ? 2.2 : 1) * (k ? UPG[j][k - 1][2] : 250) * sm / 120));
+  }
+
+  // 미션: combo = 판에 모으면 완료(재료 안 사라짐), cum = 누적 기록
+  const all8 = (c, G) => c.every(r => r[G] > 0), gsum = (c, G) => c.reduce((s, r) => s + r[G], 0);
+  const MISSIONS = [
+    { id: 'c1', k: 'combo', n: '여덟 친구', d: '8직업 노멀 1마리씩', ok: c => all8(c, 0), rw: { gold: 300 } },
+    { id: 'c2', k: 'combo', n: '노멀 부대', d: '노멀 15마리', ok: c => gsum(c, 0) >= 15, rw: { gold: 200 } },
+    { id: 'c3', k: 'combo', n: '칼과 활', d: '커먼 검사 + 커먼 궁수', ok: c => c[0][1] && c[1][1], rw: { gems: 6 } },
+    { id: 'c4', k: 'combo', n: '커먼 행진', d: '8직업 커먼 1마리씩', ok: c => all8(c, 1), rw: { gems: 15 } },
+    { id: 'c5', k: 'combo', n: '마법 공방', d: '레어 마법사 + 레어 연금술사', ok: c => c[2][2] && c[6][2], rw: { gems: 9 } },
+    { id: 'c6', k: 'combo', n: '그림자 듀오', d: '레어 도적 2마리', ok: c => c[3][2] >= 2, rw: { gold: 400 } },
+    { id: 'c7', k: 'combo', n: '포병대', d: '레어 거너 2마리', ok: c => c[4][2] >= 2, rw: { gems: 12 } },
+    { id: 'c8', k: 'combo', n: '레어 컬렉션', d: '레어 5마리', ok: c => gsum(c, 2) >= 5, rw: { gold: 500 } },
+    { id: 'c9', k: 'combo', n: '도장 개업', d: '에픽 무도가 + 에픽 창병', ok: c => c[5][3] && c[7][3], rw: { gems: 15 } },
+    { id: 'c10', k: 'combo', n: '에픽 삼총사', d: '에픽 3마리', ok: c => gsum(c, 3) >= 3, rw: { pick: 2 } },
+    { id: 'c11', k: 'combo', n: '레어 무지개', d: '8직업 레어 1마리씩', ok: c => all8(c, 2), rw: { gold: 1000 } },
+    { id: 'c12', k: 'combo', n: '황금빛 또잉이', d: '유니크 1마리', ok: c => gsum(c, 4) >= 1, rw: { gems: 30 } },
+    { id: 'c13', k: 'combo', n: '황금 쌍둥이', d: '유니크 2마리', ok: c => gsum(c, 4) >= 2, rw: { gold: 1500 } },
+    { id: 'c14', k: 'combo', n: '전설의 시작', d: '레전더리 1마리', ok: c => gsum(c, 5) >= 1, rw: { pick: 3, gems: 30 } },
+    { id: 'c15', k: 'combo', n: '전설 둘', d: '레전더리 2마리', ok: c => gsum(c, 5) >= 2, rw: { gems: 60 } },
+  ];
+  [['kills', '처치', [150, 400, 800, 1200, 1700], [{ gold: 200 }, { gold: 400 }, { gold: 600 }, { gold: 800 }, { gold: 1000 }]],
+    ['boss', '보스 처치', [1, 3, 6], [{ gems: 10 }, { gems: 20 }, { gems: 40 }]],
+    ['draws', '뽑기', [30, 80, 150], [{ gems: 5 }, { gems: 10 }, { gems: 20 }]],
+    ['merges', '합성', [10, 30, 60, 80], [{ gold: 200 }, { gold: 400 }, { gold: 600 }, { gold: 800 }]],
+    ['ups', '강화 단계', [5, 15, 30, 50], [{ gold: 300 }, { gold: 600 }, { gold: 1000 }, { gold: 1500 }]],
+    ['streak', '무누수 연속 스테이지', [10, 25, 40], [{ gems: 10 }, { gems: 25 }, { gems: 40 }]],
+    ['sp', '특수보스 처치', [3, 8], [{ pick: 2 }, { pick: 3 }]],
+  ].forEach(([key, n, goals, rws]) => goals.forEach((goal, i) =>
+    MISSIONS.push({ id: key + goal, k: 'cum', n: n + ' ' + goal, d: n + ' ' + goal + '회 달성', key, goal, rw: rws[i] })));
+  // 자리 미션: 자리 번호(1~10, 9→1번·10→2번)가 담당 직업. 5단계를 차례로
+  const seatJob = seat => (seat - 1) % 8;
+  [[1, 7, { gold: 400 }], [2, 6, { gems: 20 }], [3, 4, { gold: 1000 }], [4, 2, { pick: 3 }], [5, 1, { gems: 80 }]].forEach(([G, need, rw], i) =>
+    MISSIONS.push({ id: 's' + i, k: 'seat', n: '자리 미션 ' + (i + 1) + '단계', G, need, rw, prev: i ? 's' + (i - 1) : null }));
+
+  // ---------- 스테이지 표 (특성은 스테이지 번호로 고정 시드 → 모두에게 같음) ----------
+  function buildStages(di, hpPct) {
+    const D = DIFFS[di], N = D.st, out = [];
+    const bossMon = { 10: 10, 20: 20, 30: 30, 40: 40, 50: 50, 60: 60 };
+    if (N === 70) Object.assign(bossMon, { 60: 30, 70: 60 });
+    if (N === 80) Object.assign(bossMon, { 60: 30, 70: 50, 80: 60 });
+    for (let s = 1; s <= N; s++) {
+      const r = rngMaker(9001 + s * 7919), boss = s % 10 === 0, last = s === N;
+      let hp = 150 * Math.pow(1.1, s - 1) * D.m * hpPct / 100;
+      const pool = boss ? ['shield', 'regen', 'armor', 'split', 'rage', 'evade'] : Object.keys(TRAITS);
+      for (let i = pool.length - 1; i > 0; i--) { const k = Math.floor(r() * (i + 1)); [pool[i], pool[k]] = [pool[k], pool[i]]; }
+      const want = s <= 9 ? 0 : boss ? (s < 30 ? 1 : 2) : s < 30 ? 1 : s < 50 ? 2 : (r() < 0.5 ? 2 : 3);
+      const tr = {};
+      let body = false; // 질주·거구·무리는 하나만
+      for (const t of pool) {
+        if (Object.keys(tr).length >= want) break;
+        const isBody = t === 'fast' || t === 'giant' || t === 'swarm';
+        if (isBody && body) continue;
+        tr[t] = 1; body = body || isBody;
+      }
+      if (boss) hp *= 14 * (1 + s / 60) * (last ? 0.34 : 0.65);
+      else hp *= tr.giant ? 1.8 : tr.fast ? 0.7 : tr.swarm ? 0.55 : 1;
+      out.push({
+        s, boss, last, tr, hp, sh: tr.shield ? hp * (boss ? 0.5 : 0.6) : 0,
+        mon: boss ? bossMon[s] : s <= 60 ? s : 51 + (s - 1) % 10,
+        count: boss ? 1 : Math.round((s <= 30 ? 20 : 24) * (tr.swarm ? 1.7 : 1)),
+        spd: boss ? 62 : 130 * (tr.fast ? 1.45 : 1) * (tr.giant ? 0.68 : 1),
+        gap: tr.swarm ? 0.39 : 0.65,
+      });
+    }
+    return out;
+  }
+
+  // ---------- 상태 ----------
+  function create(opt) {
+    const o = Object.assign({ diff: 1, gold0: 600, goldStage: 200, wait: 10, hpPct: 100, speed: 2, test: false, seed: (Date.now() ^ (Math.random() * 1e9)) >>> 0 }, opt);
+    return {
+      o, rng: rngMaker(o.seed), stages: buildStages(o.diff, o.hpPct), N: DIFFS[o.diff].st,
+      stage: 1, phase: 'wait', timer: o.wait, speed: o.speed, time: 0,
+      gold: o.gold0, gems: 0, lives: 50, slots: new Array(NS).fill(null), en: [], toSpawn: 0, spawnT: 0, cur: null,
+      uid: 1, eid: 1, up: JOBS.map(() => [0, 0, 0]), picks: [], spCd: [0, 0, 0, 0, 0], auto: false, autoT: 0, mT: 0,
+      st: { kills: 0, boss: 0, draws: 0, merges: 0, ups: 0, streak: 0, sp: 0 }, leaked: false,
+      mdone: {}, dps: [], ev: [], over: null,
+    };
+  }
+  const ev = (g, t, o) => g.ev.push(Object.assign({ t }, o));
+  const toast = (g, msg) => ev(g, 'toast', { msg });
+  const rndJob = g => Math.floor(g.rng() * JOBS.length);
+
+  function place(g, j, G, at) {
+    const i = at != null && !g.slots[at] ? at : ORDER.find(k => !g.slots[k]);
+    if (i == null) return -1;
+    g.slots[i] = { id: g.uid++, j, g: G, cd: 0, dmg: 0, kl: 0 };
+    return i;
+  }
+
+  function draw(g, quiet) {
+    if (g.over) return false;
+    if (g.gold < 100) { if (!quiet) toast(g, '골드가 부족해요'); return false; }
+    const i = place(g, rndJob(g), 0);
+    if (i < 0) { if (!quiet) toast(g, '칸이 가득 찼어요'); return false; }
+    g.gold -= 100; g.st.draws++;
+    const r = g.rng(), gem = r < 0.75 ? 1 : r < 0.95 ? 2 : 3;
+    g.gems += gem; ev(g, 'draw', { i, gem });
+    return true;
+  }
+  function draw10(g) {
+    let n = 0; while (n < 10 && draw(g, n > 0)) n++;
+    return n;
+  }
+
+  function mergeSame(g, i, quiet) {
+    const u = g.slots[i];
+    if (!u || u.g >= 5) return false;
+    const k = g.slots.findIndex((v, x) => v && x !== i && v.j === u.j && v.g === u.g);
+    if (k < 0) { if (!quiet) toast(g, '같은 직업·같은 등급이 하나 더 필요해요'); return false; }
+    g.slots[k] = null; g.slots[i] = null; place(g, rndJob(g), u.g + 1, i);
+    g.st.merges++; ev(g, 'merge', { i, G: u.g + 1, quiet });
+    return true;
+  }
+  function mergeRandom(g, i) {
+    const u = g.slots[i];
+    if (!u || u.g >= 5) return false;
+    const cand = []; g.slots.forEach((v, x) => { if (v && x !== i && v.g === u.g) cand.push(x); });
+    if (cand.length < 2) { toast(g, '같은 등급 3마리가 필요해요'); return false; }
+    const cnt = {}; cand.forEach(x => { const j = g.slots[x].j; cnt[j] = (cnt[j] || 0) + 1; });
+    cand.sort((a, b) => cnt[g.slots[a].j] - cnt[g.slots[b].j]); // 같은 합성에 덜 쓸모 있는 것부터 소모
+    g.slots[cand[0]] = g.slots[cand[1]] = g.slots[i] = null;
+    const jump = u.g <= 3 && g.rng() < 0.1, G = u.g + (jump ? 2 : 1);
+    place(g, rndJob(g), G, i);
+    g.st.merges++; ev(g, 'merge', { i, G, jump });
+    if (jump) toast(g, '대박! 두 등급 상승 → ' + GRADES[G].n);
+    return true;
+  }
+  function mergeAll(g) {
+    let n = 0;
+    for (let G = 0; G < 5; G++) {
+      for (;;) {
+        const i = g.slots.findIndex((u, x) => u && u.g === G && g.slots.some((v, y) => v && y !== x && v.j === u.j && v.g === G));
+        if (i < 0) break;
+        mergeSame(g, i, true); n++;
+      }
+    }
+    return n;
+  }
+  function sell(g, i) {
+    const u = g.slots[i]; if (!u) return 0;
+    const v = 40 * Math.pow(2, u.g);
+    g.slots[i] = null; g.gold += v; ev(g, 'sell', { i, v });
+    return v;
+  }
+  function swap(g, a, b) { [g.slots[a], g.slots[b]] = [g.slots[b], g.slots[a]]; }
+
+  function upgrade(g, j, k) {
+    if (k > 0 && g.up[j][k] >= 5) { toast(g, '최대 단계예요'); return false; }
+    const c = upCost(g, j, k);
+    if (g.gems < c) { toast(g, '보석이 부족해요'); return false; }
+    g.gems -= c; g.up[j][k]++; g.st.ups++; ev(g, 'up', { j, k });
+    return true;
+  }
+  function pick(g, j) {
+    if (!g.picks.length) return false;
+    if (place(g, j, g.picks[0]) < 0) { toast(g, '칸이 가득 찼어요. 한 칸 비워 주세요'); return false; }
+    ev(g, 'merge', { G: g.picks.shift() });
+    return true;
+  }
+  function summonSpecial(g, k) {
+    if (g.over) return false;
+    if (g.spCd[k] > 0) { toast(g, '아직 쿨타임이에요'); return false; }
+    const S = SPECIAL[k], D = DIFFS[g.o.diff], hp = S.hp * D.m * g.o.hpPct / 100;
+    spawnE(g, { mon: S.mon, boss: true, last: false, hp, sh: 0, spd: S.spd, tr: {} }, { special: k + 1, wave: false });
+    g.spCd[k] = SP_CD; ev(g, 'special', { k });
+    return true;
+  }
+
+  // ---------- 유닛 능력치 (등급·강화 반영) ----------
+  const T4 = (G, a, b, base = 1) => G === 4 ? a : G === 5 ? b : base;
+  function ustat(g, u) {
+    const J = JOBS[u.j], G = u.g, [a, b, c] = g.up[u.j];
+    const s = { dmg: J.dmg * Math.pow(2.4, G) * (1 + 0.15 * a), rate: J.as, r: J.r };
+    switch (u.j) {
+      case 0: s.n = [3, 3, 3, 3, 4, 6][G] + b; s.dmg *= (1 + 0.2 * b) * (1 + 0.2 * c); s.r *= T4(G, 1.15, 1.3);
+        s.shB = [0.2, 0.3, 0.45, 0.65, 0.9, 1.3][G]; s.exec = 0.25 * c; break;
+      case 1: s.n = T4(G, 2, 3); s.r *= T4(G, 1.08, 1.15); s.rate *= 1 + 0.1 * b; s.dmg *= 1 + 0.1 * b; s.pierce = c; break;
+      case 2: s.rad = T4(G, 140, 170, 110) * (1 + 0.12 * b); s.splash = T4(G, 0.85, 1, 0.7); s.chain = 0.12 * c; break;
+      case 3: s.crit = T4(G, 0.32, 0.45, 0.2) + 0.05 * b; s.cm = T4(G, 3.2, 4, 2.5) + 0.4 * c; s.r *= T4(G, 1.1, 1.2); break;
+      case 4: s.noArmor = G >= 4 || b >= 1; s.noEvade = G >= 4 || b >= 2; s.noShield = G === 5 || b >= 3;
+        s.dmg *= 1 + 0.2 * Math.max(0, b - 3); s.bossM = 1 + 0.12 * c; s.line = G === 5; break;
+      case 5: s.stun = [0.07, 0.09, 0.12, 0.15, 0.2, 0.27][G] + 0.04 * b;
+        s.waveR = (G === 4 ? 60 : G === 5 ? 95 : c ? 40 : 0) + 15 * c; s.waveP = T4(G, 0.4, 0.6, 0.4); s.waveStun = G === 5; break;
+      case 6: s.poison = [0.85, 0.95, 1.05, 1.15, 1.35, 1.6][G] * (1 + 0.25 * b); s.slow = [0.8, 0.75, 0.7, 0.65, 0.58, 0.5][G];
+        s.pdur = G === 5 ? 3 : 2.5; s.spread = (G === 4 ? 60 : G === 5 ? 100 : c ? 40 : 0) + 20 * c; s.splashHit = G === 5;
+        s.r *= T4(G, 1.1, 1.2); break;
+      case 7: s.w = T4(G, 52, 62, 40) + 10 * b; s.vuln = [0.08, 0.12, 0.17, 0.22, 0.29, 0.38][G]; s.both = G === 5;
+        s.r *= T4(G, 1.2, 1.4) * (1 + 0.1 * c); break;
+    }
+    return s;
+  }
+
+  // ---------- 전투 ----------
+  function spawnE(g, S, o) {
+    const [x, y] = posAt(0);
+    const e = {
+      id: g.eid++, mon: S.mon, boss: S.boss, last: S.last, d: 0, x, y, hp: S.hp, max: S.hp, sh: S.sh, shMax: S.sh,
+      spd: S.spd, tr: S.tr, rad: S.boss ? 40 : S.tr.giant ? 28 : 22, wave: true, special: 0,
+      stunT: 0, immT: 0, poT: 0, poD: 0, poSrc: null, slT: 0, slM: 1, vuT: 0, vuM: 0, dead: false,
+    };
+    Object.assign(e, o);
+    g.en.push(e);
+    return e;
+  }
+
+  function hit(g, e, a, o, src) {
+    if (e.dead || a <= 0) return;
+    if (e.tr.evade && !o.noEvade && g.rng() < 0.25) return;
+    if (e.tr.armor && !o.noArmor) a = Math.max(a * 0.25, a - (6 + 1.6 * g.stage));
+    if (e.vuT > 0) a *= 1 + e.vuM;
+    if (o.bossM && e.boss) a *= o.bossM;
+    let dealt = a;
+    if (e.sh > 0 && !o.noShield) {
+      const f = (o.pierce ? 0.5 : 1) * (1 + (o.shB || 0)), s = a * f;
+      if (s <= e.sh) { e.sh -= s; if (src) src.dmg += a; return; }
+      a -= e.sh / f; e.sh = 0;
+    }
+    e.hp -= a;
+    if (src) src.dmg += dealt;
+    if (e.hp <= 0) kill(g, e, src);
+  }
+
+  function kill(g, e, src) {
+    e.dead = true; e.hp = 0;
+    g.st.kills++; if (src) src.kl++;
+    ev(g, 'kill', { x: e.x, y: e.y, boss: e.boss });
+    if (e.special) {
+      const S = SPECIAL[e.special - 1];
+      g.gold += S.gold; g.st.sp++; toast(g, '특수보스 ' + e.special + '단계 처치! +' + S.gold + '골드');
+    } else if (e.boss) {
+      g.st.boss++;
+      const G = Math.floor(g.stage / 10); // 10→커먼 … 50→레전더리
+      if (G >= 1 && G <= 5 && g.stage < g.N) { g.picks.push(G); toast(g, '보스 처치! 선택시민(' + GRADES[G].n + ')을 골라요'); }
+    }
+    if (e.tr.split) {
+      const n = e.boss ? 5 : 2, tr = Object.assign({}, e.tr); delete tr.split;
+      for (let k = 0; k < n; k++) {
+        const hp = e.max * (e.boss ? 0.04 : 0.3), c = spawnE(g, { mon: e.mon, boss: false, last: false, hp, sh: 0, spd: (e.boss ? 130 : e.spd) * 1.15, tr }, { wave: e.wave });
+        c.d = Math.max(0, e.d - k * 14); c.rad = 16; [c.x, c.y] = posAt(c.d);
+      }
+    }
+  }
+
+  function stunTry(g, e, p) {
+    if (e.dead || e.stunT > 0 || e.immT > 0 || g.rng() >= p) return;
+    e.stunT = e.boss ? 0.2 + 0.5 * g.rng() : 0.5 + 0.5 * g.rng();
+  }
+  function poison(e, s, src) {
+    if (e.dead) return;
+    const dps = s.dmg * s.poison;
+    if (e.poT <= 0 || dps >= e.poD) { e.poD = dps; e.poSrc = src; }
+    e.poT = s.pdur;
+    const m = e.boss ? Math.min(1, s.slow + 0.15) : s.slow;
+    e.slM = e.slT > 0 ? Math.min(e.slM, m) : m; e.slT = s.pdur;
+  }
+  const near = (g, x, y, r, skip) => g.en.filter(e => !e.dead && e !== skip && (e.x - x) ** 2 + (e.y - y) ** 2 <= (r + e.rad) ** 2);
+  // (x,y)에서 (dx,dy) 방향 직선 위의 적. t0~t1 범위, 폭 w
+  function onLine(g, x, y, dx, dy, t0, t1, w) {
+    return g.en.filter(e => {
+      if (e.dead) return false;
+      const px = e.x - x, py = e.y - y, t = px * dx + py * dy;
+      return t >= t0 && t <= t1 && Math.abs(px * dy - py * dx) <= w / 2 + e.rad;
+    });
+  }
+
+  function attack(g, u, i) {
+    const [x, y] = SLOTS[i], s = ustat(g, u);
+    let tg = null, inR = null;
+    if (u.j === 4) {
+      let best = -1;
+      for (const e of g.en) if (!e.dead && e.hp + e.sh > best) { best = e.hp + e.sh; tg = e; }
+    } else {
+      inR = g.en.filter(e => !e.dead && (e.x - x) ** 2 + (e.y - y) ** 2 <= (s.r + e.rad) ** 2).sort((a, b) => b.d - a.d);
+      tg = inR[0];
+    }
+    if (!tg) return false;
+    const E = { i, j: u.j, G: u.g, x, y, tx: tg.x, ty: tg.y };
+    switch (u.j) {
+      case 0: {
+        const ts = inR.slice(0, s.n); E.pts = ts.map(e => [e.x, e.y]);
+        for (const e of ts) hit(g, e, s.dmg * (e.hp < e.max * 0.3 ? 1 + s.exec : 1), { shB: s.shB }, u);
+        break;
+      }
+      case 1: {
+        const ts = inR.slice(0, s.n); E.pts = ts.map(e => [e.x, e.y]);
+        for (const e of ts) hit(g, e, s.dmg, {}, u);
+        for (const e of inR.slice(s.n, s.n + s.pierce)) hit(g, e, s.dmg * 0.6, {}, u);
+        break;
+      }
+      case 2: {
+        E.rad = s.rad;
+        const boom = (m) => { hit(g, tg, s.dmg * m, {}, u); for (const e of near(g, E.tx, E.ty, s.rad, tg)) hit(g, e, s.dmg * s.splash * m, {}, u); };
+        boom(1); if (s.chain && g.rng() < s.chain) { boom(0.6); E.chain = true; }
+        break;
+      }
+      case 3: {
+        const cr = g.rng() < s.crit; E.crit = cr;
+        hit(g, tg, s.dmg * (cr ? s.cm : 1), {}, u);
+        break;
+      }
+      case 4: {
+        const o = { noArmor: s.noArmor, noEvade: s.noEvade, noShield: s.noShield, bossM: s.bossM };
+        if (s.line) {
+          const len = Math.hypot(tg.x - x, tg.y - y) || 1, dx = (tg.x - x) / len, dy = (tg.y - y) / len;
+          E.line = [x, y, x + dx * 2600, y + dy * 2600, 30];
+          for (const e of onLine(g, x, y, dx, dy, 0, 2600, 30)) hit(g, e, s.dmg, o, u);
+        } else hit(g, tg, s.dmg, o, u);
+        break;
+      }
+      case 5: {
+        hit(g, tg, s.dmg, {}, u); stunTry(g, tg, s.stun);
+        if (s.waveR) {
+          E.rad = s.waveR;
+          for (const e of near(g, E.tx, E.ty, s.waveR, tg)) { hit(g, e, s.dmg * s.waveP, {}, u); if (s.waveStun) stunTry(g, e, s.stun); }
+        }
+        break;
+      }
+      case 6: {
+        hit(g, tg, s.dmg, {}, u); poison(tg, s, u);
+        if (s.spread) {
+          E.rad = s.spread;
+          for (const e of near(g, E.tx, E.ty, s.spread, tg)) { poison(e, s, u); if (s.splashHit) hit(g, e, s.dmg * 0.5, {}, u); }
+        }
+        break;
+      }
+      case 7: {
+        const len = Math.hypot(tg.x - x, tg.y - y) || 1, dx = (tg.x - x) / len, dy = (tg.y - y) / len, R = s.r;
+        E.line = [x - (s.both ? dx * R : 0), y - (s.both ? dy * R : 0), x + dx * R, y + dy * R, s.w];
+        for (const e of onLine(g, x, y, dx, dy, s.both ? -R : 0, R, s.w)) {
+          hit(g, e, s.dmg, { pierce: true }, u);
+          if (!e.dead) { e.vuM = e.vuT > 0 ? Math.max(e.vuM, s.vuln) : s.vuln; e.vuT = 3; }
+        }
+        break;
+      }
+    }
+    ev(g, 'atk', E);
+    return true;
+  }
+
+  function leak(g, e) {
+    e.dead = true;
+    if (e.special) { toast(g, '특수보스가 빠져나갔어요 (목숨은 그대로)'); return; }
+    g.lives -= e.boss ? 10 : 1; g.leaked = true;
+    ev(g, 'leak', { boss: e.boss });
+    if (e.boss && e.last) end(g, 'lose');
+    else if (g.lives <= 0) { g.lives = 0; end(g, 'lose'); }
+  }
+  function end(g, r) { if (!g.over) { g.over = r; ev(g, r); } }
+
+  function startWave(g) {
+    const S = g.stages[g.stage - 1];
+    g.cur = S; g.toSpawn = S.count; g.spawnT = 0; g.phase = 'wave'; g.leaked = false;
+    ev(g, 'wave', { s: g.stage, boss: S.boss });
+  }
+  function clearWave(g) {
+    g.gold += g.o.goldStage;
+    g.st.streak = g.leaked ? 0 : g.st.streak + 1;
+    g.dps = [];
+    g.slots.forEach(u => { if (u && (u.dmg || u.kl)) g.dps.push({ j: u.j, G: u.g, dmg: u.dmg, kl: u.kl }); if (u) u.dmg = u.kl = 0; });
+    g.dps.sort((a, b) => b.dmg - a.dmg);
+    ev(g, 'clear', { s: g.stage, gold: g.o.goldStage });
+    if (g.stage >= g.N) end(g, 'win');
+    else { g.stage++; g.phase = 'wait'; g.timer = g.o.wait; }
+  }
+
+  function counts(g) {
+    const c = JOBS.map(() => [0, 0, 0, 0, 0, 0]);
+    for (const u of g.slots) if (u) c[u.j][u.g]++;
+    return c;
+  }
+  function rewardText(rw) {
+    const p = [];
+    if (rw.gold) p.push(rw.gold + '골드'); if (rw.gems) p.push('보석 ' + rw.gems);
+    if (rw.pick != null) p.push('선택시민(' + GRADES[rw.pick].n + ')');
+    return p.join(' + ');
+  }
+  function checkMissions(g) {
+    const c = counts(g);
+    for (const m of MISSIONS) {
+      if (g.mdone[m.id]) continue;
+      if (m.k === 'seat') {
+        if (!g.o.seat || (m.prev && !g.mdone[m.prev]) || c[seatJob(g.o.seat)][m.G] < m.need) continue;
+      } else if (m.k === 'combo' ? !m.ok(c) : g.st[m.key] < m.goal) continue;
+      g.mdone[m.id] = 1;
+      g.gold += m.rw.gold || 0; g.gems += m.rw.gems || 0;
+      if (m.rw.pick != null) g.picks.push(m.rw.pick);
+      ev(g, 'mission', { m });
+      toast(g, '미션 완료: ' + m.n + ' → ' + rewardText(m.rw));
+    }
+  }
+
+  function step(g, dt) {
+    if (g.over) return;
+    g.time += dt;
+    const spOn = g.en.some(e => e.special && !e.dead);
+    if (g.phase === 'wait' && !spOn) { g.timer -= dt / g.speed; if (g.timer <= 0) startWave(g); } // 대기는 화면 초 기준
+    if (g.toSpawn > 0) {
+      g.spawnT -= dt;
+      if (g.spawnT <= 0) { spawnE(g, g.cur); g.toSpawn--; g.spawnT += g.cur.gap; }
+    }
+    for (const e of g.en) {
+      if (e.dead) continue;
+      if (e.stunT > 0) { e.stunT -= dt; if (e.stunT <= 0) e.immT = 0.5; } else if (e.immT > 0) e.immT -= dt;
+      if (e.slT > 0) e.slT -= dt;
+      if (e.vuT > 0) e.vuT -= dt;
+      if (e.poT > 0) { e.poT -= dt; hit(g, e, e.poD * dt, { noEvade: 1, noArmor: 1 }, e.poSrc); if (e.dead) continue; }
+      else if (e.tr.regen && e.hp < e.max) e.hp = Math.min(e.max, e.hp + e.max * 0.025 * dt);
+      if (e.stunT <= 0) e.d += e.spd * (e.slT > 0 ? e.slM : 1) * (e.tr.rage && e.hp < e.max * 0.5 ? 1.6 : 1) * dt;
+      if (e.d >= L) { leak(g, e); if (g.over) return; continue; }
+      [e.x, e.y] = posAt(e.d);
+    }
+    for (let i = 0; i < NS; i++) {
+      const u = g.slots[i]; if (!u) continue;
+      u.cd -= dt;
+      if (u.cd <= 0) u.cd = attack(g, u, i) ? u.cd + 1 / ustat(g, u).rate : 0;
+    }
+    if (g.en.some(e => e.dead)) g.en = g.en.filter(e => !e.dead);
+    if (g.phase === 'wave' && g.toSpawn === 0 && !g.en.some(e => e.wave)) clearWave(g);
+    for (let k = 0; k < 5; k++) if (g.spCd[k] > 0) g.spCd[k] -= dt;
+    if (g.auto && (g.autoT -= dt) <= 0) { g.autoT = 1; if (mergeAll(g)) ev(g, 'merge', { quiet: true }); }
+    if ((g.mT -= dt) <= 0) { g.mT = 0.5; checkMissions(g); }
+  }
+
+  // 멀티 관전용 판 압축: 칸마다 1글자(chr(48+직업×6+등급), 빈칸 '.'), 적 1마리 4글자(몬스터, 거리/4 상·하위 6비트, 체력 0~15)
+  const ch = v => String.fromCharCode(48 + v);
+  function snap(g) {
+    const u = g.slots.map(s => s ? ch(s.j * 6 + s.g) : '.').join('');
+    let e = '';
+    for (const x of g.en.slice(0, 80)) {
+      const q = Math.min(4095, Math.round(x.d / 4));
+      e += ch(x.mon) + ch(q >> 6) + ch(q & 63) + ch(Math.max(0, Math.min(15, Math.round(x.hp / x.max * 15))));
+    }
+    return { u, e };
+  }
+  function unsnap(s) {
+    const units = [...(s.u || '')].map(c => c === '.' ? null : { j: Math.floor((c.charCodeAt(0) - 48) / 6), g: (c.charCodeAt(0) - 48) % 6 });
+    const en = [], e = s.e || '';
+    for (let k = 0; k + 3 < e.length; k += 4) {
+      const v = i => e.charCodeAt(k + i) - 48;
+      en.push({ mon: v(0), d: ((v(1) << 6) | v(2)) * 4, hp: v(3) / 15 });
+    }
+    return { units, en };
+  }
+
+  // 테스트 모드 전용
+  const test = {
+    give(g, gold, gems) { g.gold += gold; g.gems += gems; },
+    place(g, j, G) { if (place(g, j, G) < 0) toast(g, '칸이 가득 찼어요'); },
+    jump(g, s) { g.en = []; g.toSpawn = 0; g.stage = Math.max(1, Math.min(g.N, s | 0)); g.phase = 'wait'; g.timer = g.o.wait; },
+    startNow(g) { if (g.phase === 'wait') g.timer = 0; },
+    killAll(g) { for (const e of g.en) if (!e.dead) kill(g, e, null); },
+    heal(g) { g.lives = 50; },
+    upMax(g) { g.up = JOBS.map(() => [20, 5, 5]); },
+    upReset(g) { g.up = JOBS.map(() => [0, 0, 0]); },
+  };
+
+  root.TD = {
+    W: M.W, H: M.H, L, PTS, SLOTS, NS, ORDER, posAt, STEP: 1 / 30,
+    JOBS, GRADES, DIFFS, SPEEDS, TRAITS, MONS, SPECIAL, SP_CD, UPG, MISSIONS,
+    create, step, draw, draw10, mergeSame, mergeRandom, mergeAll, sell, swap, upgrade, upCost, pick, summonSpecial,
+    ustat, counts, rewardText, seatJob, snap, unsnap, test,
+  };
+})(window);

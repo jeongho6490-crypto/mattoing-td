@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>마또잉 랜타디</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<section id="scStart" class="screen start">
+  <div class="hero">
+    <img src="assets/ttoing/ttoing_main.png" alt="또잉이" class="hero-img">
+    <div>
+      <h1 class="logo">마또잉 랜타디</h1>
+      <p class="muted">또잉이를 뽑고, 합치고, 몰려오는 말썽꾸러기들을 막아요</p>
+    </div>
+  </div>
+  <canvas id="parade" width="960" height="130"></canvas>
+  <div class="start-grid">
+    <div class="card">
+      <h2>시작하기</h2>
+      <div class="opts" id="oSetup">
+        <div class="opt"><div class="opt-name">닉네임</div><input id="oNick" class="wide-in" maxlength="8" placeholder="또잉이"></div>
+      </div>
+      <div class="start-btns">
+        <button class="big pink" data-act="create">방 만들기</button>
+        <button class="big" data-act="solo">혼자 하기</button>
+        <button class="big" data-act="testmode">테스트 모드</button>
+      </div>
+      <div class="opt"><div class="opt-name">방 코드로 입장</div>
+        <div class="join"><input id="oCode" maxlength="4" placeholder="ABCD" autocomplete="off"><button data-act="join">입장</button></div></div>
+      <div id="netMsg" class="muted net-msg"></div>
+    </div>
+    <div class="card"><h2>게임 방법</h2><ol class="help-body" id="helpStart"></ol></div>
+  </div>
+</section>
+
+<section id="scLobby" class="screen hidden lobby">
+  <div class="card code-card">
+    <img src="assets/ttoing/ttoing_main.png" alt="또잉이" class="lobby-img">
+    <div><div class="muted">방 코드</div><div class="code" id="lbCode"></div></div>
+    <button data-act="copyCode">코드 복사</button>
+    <span class="muted">친구에게 코드를 알려 주세요 · 각자 자기 판을 하고 순위를 겨뤄요</span>
+  </div>
+  <div class="lobby-grid">
+    <div class="card"><h3>설정 <span class="muted" id="lbSetNote"></span></h3><div class="opts" id="lbSetup"></div></div>
+    <div class="card"><h3>참가자 <span class="muted" id="lbCount"></span></h3><ul class="plist" id="lbList"></ul>
+      <label class="muted">내 자리 <select id="lbSeat"></select> <span id="lbSeatJob"></span></label></div>
+  </div>
+  <div class="card hidden" id="lbWatch"><h3>진행 중인 판</h3><div class="watch-grid"><ul class="plist" id="lbRank"></ul><canvas id="lbWatchCv" width="723" height="543"></canvas></div></div>
+  <div class="row center">
+    <button class="big pink" data-act="mstart" id="lbStart">시작하기</button>
+    <span class="muted" id="lbWait">방장이 시작하면 자동으로 시작돼요</span>
+    <button class="big" data-act="leave">방 나가기</button>
+  </div>
+</section>
+
+<section id="scGame" class="screen hidden">
+  <header class="hud">
+    <div id="hudStats" class="hud-stats"></div>
+    <div class="hud-btns">
+      <label class="mini">속도 <select id="gSpeed"></select></label>
+      <button data-act="picks" id="bPicks" class="hidden">선택시민 <b id="nPicks">0</b></button>
+      <button data-act="dps">딜량</button>
+      <button data-act="pause" id="bPause">일시정지 <kbd>P</kbd></button>
+      <button data-act="snd" id="bSnd">소리</button>
+      <button data-act="help">도움말</button>
+      <button data-act="exit">나가기</button>
+    </div>
+  </header>
+  <div class="layout">
+    <div class="col-main">
+      <div class="board"><canvas id="cv"></canvas><div id="toasts"></div><div id="pausedTag" class="paused hidden">일시정지</div></div>
+      <div class="actions">
+        <button class="pink" data-act="draw">뽑기 <small>100골드</small> <kbd>Q</kbd></button>
+        <button data-act="draw10">10번 뽑기 <kbd>E</kbd></button>
+        <button data-act="mergeAll">한꺼번에 합성 <kbd>S</kbd></button>
+        <button data-act="auto" id="bAuto">자동 합성 <kbd>R</kbd></button>
+      </div>
+      <div class="specials" id="specials"></div>
+      <div class="card sel" id="selPanel"></div>
+    </div>
+    <div class="col-side">
+      <section class="card" id="monPanel"></section>
+      <section class="card" id="holdPanel"></section>
+      <section class="card" id="upPanel"></section>
+    </div>
+    <div class="col-side">
+      <section class="card hidden" id="roomPanel"><h3>순위 <span class="muted" id="rpCode"></span></h3><ul class="plist" id="rpRank"></ul>
+        <canvas id="rpWatchCv" width="578" height="434"></canvas><button data-act="watchBig" style="width:100%;margin-top:6px">크게 보기</button></section>
+      <section class="card" id="misPanel"></section>
+      <section class="card hidden" id="testPanel"></section>
+    </div>
+  </div>
+</section>
+
+<div id="modal" class="modal hidden"><div class="box" id="modalBox"></div></div>
+
+<script src="js/map.js"></script>
+<script src="js/core.js"></script>
+<script src="js/art.js"></script>
+<script src="js/audio.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="js/net.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
