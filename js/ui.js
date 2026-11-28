@@ -655,7 +655,7 @@
     const hop = Math.abs(Math.sin(t * 6)) * 6 + pet * 26;
     c.save(); c.translate(x, y - hop); if (dir < 0) c.scale(-1, 1);
     c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(0, 26 + hop, 16, 5, 0, 0, 7); c.fill();
-    c.drawImage(ART.unit(g.mascJ, 0), -28, -30, 56, 56); c.restore();
+    c.drawImage(ART.plain(), -28, -30, 56, 56); c.restore();
     if (pet) { c.globalAlpha = 1 - pp; c.fillStyle = '#ff8fb1'; c.font = '22px sans-serif'; c.fillText('♥', x + 10, y - 40 - pp * 20); c.globalAlpha = 1; }
   }
   // 📸 결과 사진: 지금 판 모습 + 결과·칭호를 한 장으로 저장

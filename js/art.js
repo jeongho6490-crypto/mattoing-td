@@ -189,7 +189,7 @@
     c.restore();
   }
 
-  function drawTtoing(c, j, G, sleep) {
+  function drawTtoing(c, j, G, sleep, plain) { // plain: 직업 장비 없는 맨 또잉이 (마스코트)
     const P = GP[G];
     c.lineJoin = c.lineCap = 'round';
     // 뒤 효과
@@ -235,12 +235,12 @@
     else { ell(c, 50, 49, 3.6, 4.7); c.fill(); ell(c, 70, 49, 3.6, 4.7); c.fill(); }
     ell(c, 60, 57.5, 3.4, 2.2); c.fill();
     if (!sleep) { c.fillStyle = '#fff'; circ(c, 49, 47.4, 1.2); c.fill(); circ(c, 69, 47.4, 1.2); c.fill(); }
-    headgear(c, j, G);
+    if (!plain) headgear(c, j, G);
     if (!((j === 2 || j === 6) && G)) { // 안테나 (마법사·연금술사 모자 쓸 땐 숨김)
       c.strokeStyle = '#8a8f99'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(60, 26); c.lineTo(60, 15); c.stroke();
       circ(c, 60, 11, 6.5); F(c, lin(c, 54, 5, 66, 17, '#e07a84', '#9a3e48')); circ(c, 58, 9, 2); c.fillStyle = 'rgba(255,255,255,.6)'; c.fill();
     }
-    tWeapon(c, j, G);
+    if (!plain) tWeapon(c, j, G);
     // 앞 효과
     if (G >= 3) for (const [x, y, r] of [[14, 30, 6], [106, 64, 5], [20, 64, 4], [98, 14, 4.5], [10, 104, 4]].slice(0, G === 3 ? 3 : 5)) sparkle(c, x, y, r, G === 3 ? '#e6ccff' : G === 4 ? '#fff3a8' : '#ffe0a0');
     if (G === 5) { c.fillStyle = 'rgba(255,140,40,.9)'; for (const [x, y, r] of [[30, 20, 2.2], [92, 8, 1.8], [112, 40, 2], [8, 50, 1.6], [104, 110, 2]]) { circ(c, x, y, r); c.fill(); } }
@@ -293,6 +293,7 @@
     for (const [x, y, r] of [[14, 28, 6], [108, 70, 5], [18, 66, 4], [104, 16, 4.5], [10, 104, 4]]) sparkle(c, x, y, r, '#ffffff');
   }
 
+  function plain() { if (!cache.plain) { const cv = mk(120, 120); drawTtoing(cv.getContext('2d'), 0, 0, false, true); cache.plain = cv; } return cache.plain; }
   function unit(j, G, sleep) { // sleep: 눈 감은 졸린 또잉이 (히든은 안 잠)
     sleep = !!sleep && G < 6;
     const k = 'u' + j + '_' + G + (sleep ? 'z' : '');
@@ -846,5 +847,5 @@
     return cv;
   }
 
-  window.ART = { unit, mon, map, eyes, gift, JOB_COL, rgba, NIGHT, WINTER, XMAS };
+  window.ART = { unit, plain, mon, map, eyes, gift, JOB_COL, rgba, NIGHT, WINTER, XMAS };
 })();
