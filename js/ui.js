@@ -891,7 +891,7 @@
       ${[6, 7].filter(G => cnt.some(r => r[G])).map(G => `<div style="margin-top:6px;color:${T.GRADES[G].c}">${G === 6 ? '검정' : '무지개'} 또잉이 <a href="#" data-act="find" data-j="0" data-g="${G}" style="color:inherit">${cnt.reduce((a, r) => a + r[G], 0)}</a></div>`).join('')}`);
 
     // 직업 강화
-    setH($('upPanel'), `<h3>직업 강화 <span class="muted">💎 ${fmt(g.gems)}</span></h3><div class="up"><span></span><span class="muted">공격력</span><span class="muted">고유 1</span><span class="muted">고유 2</span>
+    setH($('upPanel'), `<h3>직업 강화 <span class="muted">💎 ${fmt(g.gems)}</span> <button data-act="buyGems" ${g.gold < T.GEM_BUY[0] ? 'disabled' : ''}>💰${T.GEM_BUY[0]} → 💎${T.GEM_BUY[1]}</button></h3><div class="up"><span></span><span class="muted">공격력</span><span class="muted">고유 1</span><span class="muted">고유 2</span>
       ${T.JOBS.map((J, j) => `<span class="jn" style="color:${ART.JOB_COL[j]}">${J.n}</span>` + [0, 1, 2].map(k => {
         const lv = g.up[j][k], max = k && lv >= 5, cost = T.upCost(g, j, k), U = k ? T.UPG[j][k - 1] : null;
         return `<button data-act="up" data-j="${j}" data-k="${k}" ${max || g.gems < cost ? 'disabled' : ''} title="${k ? U[0] + ': ' + U[1] : '공격력 +15%/단계 (무제한)'}">${k ? U[0] + ' ' + lv + '/5' : '+' + lv * 15 + '%'}<br><small>${max ? '최대' : '💎 ' + cost}</small></button>`;
@@ -1172,6 +1172,7 @@
       case 'rand': if (sel >= 0) T.mergeRandom(g, sel); break;
       case 'sell': if (sel >= 0 && g.slots[sel]) { T.sell(g, sel); sel = -1; } break;
       case 'up': T.upgrade(g, +d.j, +d.k); break;
+      case 'buyGems': if (T.buyGems(g)) HAudio.sys('golden'); break;
       case 'sp': T.summonSpecial(g, +d.k); break;
       case 'pick': if (T.pick(g, +d.j)) showPicks(); break;
       case 'cards': showCards(); break;

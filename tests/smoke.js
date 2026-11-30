@@ -91,7 +91,10 @@ for (const [diff, seed] of [[0, 1], [1, 2], [3, 3]]) {
   assert(!TD.canHidden(h) && !TD.unlockHidden(h), '목숨 10 이하면 불가');
   const f = TD.create({ seed: 13, mode: 1 }); f.lives = 10;
   for (let j = 0; j < 8; j++) TD.test.place(f, j, 5);
-  assert(TD.unlockHidden(f) && f.lives === 3, '무한 모드는 목숨 7');
+  assert(TD.unlockHidden(f) && f.lives === 9, '무한 모드는 목숨 1');
+  const f2 = TD.create({ seed: 13, mode: 1 }); f2.buff.hidDisc = 3; f2.lives = 1;
+  for (let j = 0; j < 8; j++) TD.test.place(f2, j, 5);
+  assert(TD.unlockHidden(f2) && f2.lives === 1, '무한 모드 검은 할인이면 목숨 0');
 }
 // 반짝 또잉이: 재료로 쓰면 한 등급 더
 {
@@ -354,5 +357,9 @@ for (const [diff, seed] of [[0, 1], [1, 2], [3, 3]]) {
     TD.test.place(g, 4, 0); g.slots.forEach(u => u && (u.cd = 0)); g.phase = 'x'; let n = 0; while (g.en[0].hp === 1000 && n++ < 300) TD.step(g, TD.STEP); return 1000 - g.en[0].hp; };
   const h0 = hp(null), h3 = hp({ 5: 3 });
   assert(h0 > 0 && Math.abs(h3 / h0 - 1.1) < 1e-9, '연구 3단계 +10% ' + h0 + ' ' + h3); // 거너는 거리 상관없이 쏨
+}
+{ // 보석 사기 · 무한 모드 히든 대가 1
+  const g = TD.create({ seed: 5 }); g.gold = 900; const m0 = g.gems;
+  assert(TD.buyGems(g) && g.gold === 400 && g.gems === m0 + 10 && !TD.buyGems(g), '보석 사기');
 }
 console.log('OK');

@@ -239,7 +239,7 @@
     { r: 'r', i: '🩸', n: () => '처형', d: () => '체력 10% 이하인 일반 몬스터는 바로 쓰러짐', ok: g => !B(g).exec, f: g => { B(g).exec = 1; } },
     { r: 'r', i: '❄️', n: () => '냉기 정원', d: () => '모든 몬스터 이동속도 −8% (최대 −24%)', ok: g => B(g).slow < 0.24, f: g => { B(g).slow += 0.08; } },
     { r: 'l', i: '🔥', n: () => '각성', d: () => '모든 또잉이 공격력 +30%', f: g => { B(g).dmg += 0.3; } },
-    { r: 'l', i: '🖤', n: () => '검은 할인', d: () => '검정 또잉이 대가 목숨 −3', ok: g => B(g).hidDisc < 6, f: g => { B(g).hidDisc += 3; } },
+    { r: 'l', i: '🖤', n: () => '검은 할인', d: () => '검정 또잉이 대가 목숨 −3 (무한 모드는 0)', ok: g => B(g).hidDisc < (g.o.mode ? 1 : 6), f: g => { B(g).hidDisc += 3; } },
     { r: 'l', i: '🧿', n: () => '행운의 날', d: () => '반짝 또잉이·황금 몬스터 확률 2배', ok: g => !B(g).luck, f: g => { B(g).luck = 1; } },
     { r: 'l', i: '👯', n: () => '쌍둥이 합성', d: () => '다음 같은 합성 결과가 2마리', f: g => { B(g).twin++; } },
     { r: 'x', i: '😈', n: () => '악마의 거래', d: () => '목숨 −10 · 모든 공격력 +25%', ok: g => g.lives > 15, f: g => { g.lives -= 10; B(g).dmg += 0.25; } },
@@ -506,8 +506,8 @@
   }
   function swap(g, a, b) { [g.slots[a], g.slots[b]] = [g.slots[b], g.slots[a]]; }
 
-  // 히든 직업: 레전더리 8직업 1마리씩 소모 + 목숨 10(무한 모드 7) → 검정 또잉이 (목숨이 대가 이하면 불가)
-  const hidCost = g => Math.max(1, (g.o.mode ? 7 : 10) - g.buff.hidDisc);
+  // 히든 직업: 레전더리 8직업 1마리씩 소모 + 목숨 10(무한 모드 1, 검은 할인 있으면 0) → 검정 또잉이 (목숨이 대가 이하면 불가)
+  const hidCost = g => g.o.mode ? (g.buff.hidDisc ? 0 : 1) : Math.max(1, 10 - g.buff.hidDisc);
   const canHidden = g => !g.over && g.lives > hidCost(g) && JOBS.every((_, j) => g.slots.some(u => u && u.j === j && u.g === 5));
   function unlockHidden(g) {
     if (!canHidden(g)) { toast(g, g.lives <= hidCost(g) ? `목숨이 ${hidCost(g)}보다 많아야 열 수 있어요` : '8직업 레전더리가 1마리씩 필요해요'); return false; }
@@ -546,6 +546,14 @@
     const hp = S.boss ? S.hp : S.hp / (S.tr.giant ? 1.8 : S.tr.fast ? 0.7 : S.tr.swarm ? 0.55 : 1) * 10;
     spawnE(g, { mon: 63, boss: true, last: false, hp, sh: 0, spd: 60 * D.spd, tr: {} }, { wave: false, midnight: true });
     g.st.midnight = 1; ev(g, 'special'); toast(g, '🕛 자정이에요… 자정의 박쥐 왕이 나타났어요! (놓쳐도 목숨은 그대로)');
+    return true;
+  }
+  // 보석 사기: 골드 500 → 보석 10, 언제든 (20의 배수라 잭팟 맞추기 유지)
+  const GEM_BUY = [500, 10];
+  function buyGems(g) {
+    if (g.over) return false;
+    if (g.gold < GEM_BUY[0]) { toast(g, '골드가 부족해요'); return false; }
+    g.gold -= GEM_BUY[0]; g.gems += GEM_BUY[1];
     return true;
   }
   function upgrade(g, j, k) {
@@ -1016,7 +1024,7 @@
   root.TD = {
     W: M.W, H: M.H, L, PTS, SLOTS, NS, ORDER, LIT, LAMP_R: M.lampR, mapId: M.id, useMap, buy, SHOP, star, midnight, CARDS, RAR, cardText, chooseCard, rerollCards, WEATHER, weather, weatherAt, gust, BOSS_SK, drawCost, posAt, STEP: 1 / 30,
     JOBS, GRADES, DIFFS, SPEEDS, TRAITS, MONS, SPECIAL, SP_CD, UPG, MISSIONS,
-    create, step, draw, draw10, mergeSame, mergeRandom, mergeAll, sell, swap, upgrade, upCost, pick, summonSpecial,
+    create, step, draw, draw10, buyGems, GEM_BUY, mergeSame, mergeRandom, mergeAll, sell, swap, upgrade, upCost, pick, summonSpecial,
     ustat, counts, rewardText, seatJob, claim, claimAll, stageOf, canHidden, hidCost, unlockHidden, secret, HID_MUL, RAIN_MUL, snap, unsnap, test, NEWMOB, invHid, FISH, fish, hasPond, inZG, ZG_SPD, RES_N, RES_NB, RES_B, resLv,
   };
 })(window);
