@@ -362,4 +362,21 @@ for (const [diff, seed] of [[0, 1], [1, 2], [3, 3]]) {
   const g = TD.create({ seed: 5 }); g.gold = 900; const m0 = g.gems;
   assert(TD.buyGems(g) && g.gold === 400 && g.gems === m0 + 10 && !TD.buyGems(g), '보석 사기');
 }
+{ // 마또: 같은 직업 레전더리 3마리 → 마또, 사거리 맵 전체, 강화 30단계
+  const g = TD.create({ seed: 6 });
+  TD.test.place(g, 0, 5); TD.test.place(g, 0, 5); TD.test.place(g, 1, 5); const a = g.slots.findIndex(u => u && u.j === 0);
+  assert(!TD.mergeSame(g, a, true), '레전더리 2마리로는 마또 안 됨');
+  TD.test.place(g, 0, 5);
+  assert(TD.mergeSame(g, a) && g.slots[a].g === 8 && g.slots[a].j === 0 && g.st.mato === 1, '검사 마또 탄생');
+  assert(g.slots.filter(u => u && u.g === 5).length === 1, '재료 3마리 소모');
+  const sm = TD.ustat(g, g.slots[a]), sl = TD.ustat(g, { j: 0, g: 5 });
+  assert(sm.r >= 2600 && sm.dmg > sl.dmg * 3 && sm.n === sl.n * 2, '마또 능력치');
+  assert(TD.sellVal(g.slots[a]) === 3840, '마또 판매가');
+  const u = TD.unsnap(TD.snap(g)).units[a]; assert(u.j === 0 && u.g === 8, '관전 압축');
+  g.gems = 1e7; let n = 0; while (TD.upgrade(g, 2, 1)) n++;
+  assert(n === TD.UP_MAX && g.up[2][1] === 30, '고유 강화 30단계');
+  for (let j = 0; j < 8; j++) TD.test.place(g, j, 8);
+  TD.test.startNow(g); for (let k = 0; k < 900; k++) TD.step(g, TD.STEP);
+  assert(g.st.kills > 0 && g.slots.every(v => !v || Number.isFinite(v.dmg)), '마또 8직업 공격');
+}
 console.log('OK');

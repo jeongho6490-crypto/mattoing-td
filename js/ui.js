@@ -11,7 +11,7 @@
   const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'K' : Math.round(n).toLocaleString();
   const pct = v => Math.round(v * 100) + '%';
   const mmss = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-  const gName = (j, G) => G === 6 ? '히든 · 검정 또잉이' : G === 7 ? '히든 · 무지개 또잉이' : T.GRADES[G].n + ' ' + T.JOBS[j].n;
+  const gName = (j, G) => G === 6 ? '히든 · 검정 또잉이' : G === 7 ? '히든 · 무지개 또잉이' : G === 8 ? T.JOBS[j].n + ' 마또' : T.GRADES[G].n + ' ' + T.JOBS[j].n;
   const urls = {};
   const uimg = (j, G) => urls[j + '_' + G] || (urls[j + '_' + G] = ART.unit(j, G).toDataURL());
   const mimg = id => urls['m' + id] || (urls['m' + id] = ART.mon(id).toDataURL());
@@ -77,17 +77,19 @@
   syncChips('o'); syncChips('l');
   document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('chip-in')) syncChips(e.target.dataset.px); });
   $('gSpeed').innerHTML = opts(T.SPEEDS.map(s => [s, s + '배속']), 2);
+  document.querySelectorAll('.hud-btns,.hud-stats').forEach(el => el.addEventListener('wheel', e => { if (el.scrollWidth > el.clientWidth && e.deltaY) { el.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false })); // 넘치면 휠로 옆으로
   $('oNick').value = localStorage.getItem('mttd-nick') || '';
   const HELP = [
     '<b>뽑기</b>(100골드)로 노멀 또잉이를 뽑아요. 직업은 8가지 중 무작위이고, 뽑을 때마다 보석도 1~3개 받아요.',
     '같은 직업, 같은 등급 <b>2마리</b>를 합성하면 한 등급 위 또잉이 1마리가 돼요. 결과 직업은 8가지 중 무작위예요. 노멀 → 커먼 → 레어 → 에픽 → 유니크 → 레전더리 6단계이고, 합칠 수 있는 또잉이에는 금색 ▲가 떠요.',
     '같은 등급이면 직업이 달라도 <b>3마리</b>를 <b>랜덤 합성</b>할 수 있어요. 10% 확률로 두 등급이 올라요.',
+    '<b>💎 마또</b>: 같은 직업 <b>레전더리 3마리</b>를 같은 합성하면 그 직업 마또(다이아색)가 돼요. 사거리 무제한, 공격력 ×3.5에 직업마다 마또 스킬이 붙어요. 검정·무지개 또잉이도 모든 공격이 사거리 무제한이에요.',
     '골드는 몬스터를 잡아서가 아니라 <b>웨이브의 몬스터를 모두 정리한 순간</b> 들어와요. 그래서 다음 웨이브 전에 뽑기와 합성을 해요. 시작 골드와 스테이지당 골드는 왼쪽에서 바꿀 수 있어요.',
     '다음 웨이브 타이머는 <b>이전 웨이브가 모두 사라진 뒤</b>에 흘러요. 대기 시간은 화면에 보이는 초 기준이라 배속과 상관없어요.',
     '몬스터는 왼쪽 위 <b>나무 문</b>으로 들어와 나선 길을 돌아 <b>가운데 제단</b>으로 빠져나가요. 빠져나가면 목숨이 줄어요(보스는 10). 목숨은 50이에요(무한 모드는 99). 난이도가 어려울수록 몬스터 체력이 많고 조금씩 더 빨라요.',
     '10스테이지마다 <b>보스</b>가 나와요. 잡으면 <b>선택시민</b>으로 원하는 직업을 골라 받아요. 마지막 스테이지(기본 60, 나이트메어 70, 익스트림 80)까지 막으면 승리, 마지막 보스를 놓치면 바로 탈락이에요.',
     '몬스터마다 <b>특성</b>이 있어요(질주, 거구, 보호막, 재생, 장갑, 회피, 분노, 분열, 무리). 게임 중 오른쪽 몬스터 정보에서 확인하세요.',
-    '<b>직업 강화</b>: 보석으로 직업마다 공격력과 고유 능력을 올려요. 그 직업 전체(앞으로 뽑을 것 포함)에 적용되고 되돌릴 수 없어요.',
+    '<b>직업 강화</b>: 보석으로 직업마다 공격력과 고유 능력을 올려요. 그 직업 전체(앞으로 뽑을 것 포함)에 적용되고 되돌릴 수 없어요. 고유 능력은 최대 30단계까지 올라가요.',
     '<b>유니크·레전더리</b> 또잉이는 직업마다 전용 능력이 생겨요. 사거리가 늘고 공격 방식이 강해져요.',
     '<b>특수보스</b>는 원할 때 불러서 잡으면 골드를 줘요. 놓쳐도 목숨은 안 깎여요.',
     '<b>🃏 웨이브 카드</b>: 보스 스테이지를 넘길 때마다 카드 3장 중 1장을 골라요. 일반·<span style="color:#8fc0ff">희귀</span>·<span style="color:#ffd34d">전설</span>·<span style="color:#d0a8ff">도박</span>(위험+보상) 등급이 있고, 보석 10으로 다시 뽑을 수 있어요(판당 3번). 같은 직업 카드 3장이면 세트 효과! 단체전에서는 관전 화면 아래 이모지로 <b>응원</b>을 보낼 수 있어요.',
@@ -370,7 +372,7 @@
         case 'toast': toast(e.msg); break;
         case 'draw': HAudio.sys('draw'); slotFx(e.i, '#ffffff'); break;
         case 'merge': if (!e.quiet) HAudio.sys('merge'); if (e.i != null) slotFx(e.i, T.GRADES[e.G].c); break;
-        case 'sell': case 'up': HAudio.sys(e.t); break;
+        case 'sell': case 'up': HAudio.sys(e.t); if (e.t === 'up' && e.k && g.up[e.j][e.k] >= T.UP_MAX) earn('upGod'); break;
         case 'clear': HAudio.sys('clear'); addCum(); if (g.lives <= 10 && !g.saidDanger) { g.saidDanger = 1; say('danger', true); } if (g.o.mode) { if (g.stage >= 50) earn('inf50'); if (g.stage >= 100) earn('inf100'); if (g.stage >= 150) earn('inf150'); } break;
         case 'ghost': HAudio.sys('golden'); if (fx.length < 600) fx.push({ k: 'pop', x: e.x, y: e.y, r: 60, c: '#d6ff8c', life: 0.6, t: 0 }); break;
         case 'gift': HAudio.sys('golden'); if (fx.length < 600) fx.push({ k: 'pop', x: e.x, y: e.y, r: 60, c: '#ff5a5a', life: 0.6, t: 0 }); if (!g.o.test && bump('mttd-gifts') >= 10) earn('santa'); break;
@@ -387,6 +389,7 @@
         case 'merchant': HAudio.sys('mission'); break;
         case 'merchantLeave': if (modalKind === 'shop') closeModal(); break;
         case 'jackpot': earn('jackpot'); HAudio.sys('win'); flash = 0.7; flashCol = '255,215,80'; break;
+        case 'mato': { const c8 = T.counts(g).filter(r => r[8]).length; earn('mato'); if (c8 >= 4) earn('mato4'); if (c8 >= 8) earn('matoAll'); HAudio.sys('win'); flash = 0.6; flashCol = '120,230,255'; slotFx(e.i, '#7ff0ff'); break; }
         case 'rainbow': earn('rainbow'); HAudio.sys('win'); flash = 0.7; flashCol = '255,150,230'; slotFx(e.i, '#ff9ee8'); break;
         case 'fake': earn('fakeHunter'); HAudio.sys('golden'); if (fx.length < 600) fx.push({ k: 'pop', x: e.x, y: e.y, r: 70, c: '#ff8fb1', life: 0.6, t: 0 }); break;
         case 'shadow': HAudio.sys('win'); flash = 0.8; flashCol = '90,40,160'; earn('shadow'); break;
@@ -430,6 +433,7 @@
       case 6: P({ k: 'shot', c: '#8ff5d2', w: 3, life: 0.12 }); P({ k: 'boom', x: e.tx, y: e.ty, r: e.rad || 18, c: '#4fd1a8', life: 0.35 }); break;
       case 7: P({ k: 'beam', l: e.line, c: '#a9d4ff', life: 0.18 }); break;
     }
+    if (e.rain) P({ k: 'boom', x: e.tx, y: e.ty, r: 160, c: '#7ff0ff', life: 0.45 }); // 💎 궁수 마또 화살비
   }
 
   // ---------- 그리기 ----------
@@ -495,7 +499,7 @@
         const p = (t % 4) / 4; c.globalAlpha = Math.sin(p * Math.PI); c.fillStyle = '#cfe0ff'; c.font = 'bold 16px Jua, sans-serif';
         c.fillText('Z', x + 18 + p * 6, y - 30 - p * 16); c.font = 'bold 12px Jua, sans-serif'; c.fillText('z', x + 30 + p * 8, y - 42 - p * 18); c.globalAlpha = 1;
       }
-      if (u.g < 5 && cnt[u.j][u.g] >= 2 || u.g === 6 && cnt.reduce((a, r) => a + r[6], 0) >= 3) {
+      if (u.g < 5 && cnt[u.j][u.g] >= 2 || u.g === 5 && cnt[u.j][5] >= 3 || u.g === 6 && cnt.reduce((a, r) => a + r[6], 0) >= 3) {
         c.fillStyle = '#ffd34d'; c.strokeStyle = '#7a5300'; c.lineWidth = 2;
         c.beginPath(); c.moveTo(x + 30, y - 36); c.lineTo(x + 38, y - 24); c.lineTo(x + 22, y - 24); c.closePath(); c.fill(); c.stroke();
       }
@@ -850,26 +854,26 @@
 
     // 선택 유닛
     const u = sel >= 0 && g.slots[sel];
-    if (u && u.g >= 6) {
+    if (u && (u.g === 6 || u.g === 7)) {
       const nH = T.counts(g).reduce((a, r) => a + r[6], 0);
       setH($('selPanel'), `<img src="${uimg(0, u.g)}" alt="">
         <div class="info"><div class="name" style="color:${T.GRADES[u.g].c}">${gName(0, u.g)}</div>
         <div class="muted">8직업 레전더리 공격을 각자 쿨타임으로 모두 사용 · 공격력 ×${u.g === 7 ? T.RAIN_MUL : T.HID_MUL} · 8직업 강화가 전부 적용돼요</div>
         <div class="muted">이번 스테이지 피해 ${fmt(u.dmg)} · 처치 ${u.kl}</div>
         <div class="btns">${u.g === 6 ? `<button data-act="same" ${nH >= 3 ? '' : 'disabled'} title="검정 또잉이 3마리 → 무지개 또잉이">무지개 합성 (${nH}/3) <kbd>D</kbd></button>` : ''}
-        <button data-act="sell">판매 +${40 * Math.pow(2, u.g)} <kbd>W</kbd></button></div></div>`);
+        <button data-act="sell">판매 +${T.sellVal(u)} <kbd>W</kbd></button></div></div>`);
     }
     else if (u) {
-      const s = T.ustat(g, u, sel), cnt = T.counts(g), same = u.g < 5 && cnt[u.j][u.g] >= 2;
+      const s = T.ustat(g, u, sel), cnt = T.counts(g), same = u.g < 5 && cnt[u.j][u.g] >= 2 || u.g === 5 && cnt[u.j][5] >= 3;
       const sameG = cnt.reduce((a, r) => a + r[u.g], 0) >= 3 && u.g < 5;
       setH($('selPanel'), `<img src="${uimg(u.j, u.g)}" alt="">
         <div class="info"><div class="name" style="color:${T.GRADES[u.g].c}">${gName(u.j, u.g)}${u.shiny ? ' <span style="color:#fff6a8">✨ 반짝</span>' : ''}</div>
         <div class="stats"><span>공격력 <b>${fmt(s.dmg)}</b></span><span>공속 <b>${s.rate.toFixed(2)}</b>/초</span><span>사거리 <b>${s.r >= 2000 ? '맵 전체' : Math.round(s.r)}</b></span></div>
-        <div class="muted">${extra(u, s)}${(g.night || M.lit) && T.LIT[sel] ? ' · 🏮 등불 사거리 +10%' : ''}${g.bless.includes(sel) ? ' · ✨ 축복 칸 공격력 +20%' : ''}</div>
+        <div class="muted">${extra(u, s)}${s.mato ? `<br><b style="color:${T.GRADES[8].c}">💎 마또 스킬 · ${T.MATO_SK[u.j][0]}</b>: ${T.MATO_SK[u.j][1]} · 공격력 ×${T.MATO_MUL}` : ''}${(g.night || M.lit) && T.LIT[sel] ? ' · 🏮 등불 사거리 +10%' : ''}${g.bless.includes(sel) ? ' · ✨ 축복 칸 공격력 +20%' : ''}</div>
         <div class="muted">이번 스테이지 피해 ${fmt(u.dmg)} · 처치 ${u.kl}</div>
-        <div class="btns"><button data-act="same" ${same ? '' : 'disabled'}>같은 합성 <kbd>D</kbd></button>
-        <button data-act="rand" ${sameG ? '' : 'disabled'}>랜덤 합성 <kbd>A</kbd></button>
-        <button data-act="sell">판매 +${40 * Math.pow(2, u.g)} <kbd>W</kbd></button></div></div>`);
+        <div class="btns">${u.g === 8 ? '' : u.g === 5 ? `<button data-act="same" ${same ? '' : 'disabled'} title="같은 직업 레전더리 3마리 → ${T.JOBS[u.j].n} 마또">마또 합성 (${cnt[u.j][5]}/3) <kbd>D</kbd></button>` : `<button data-act="same" ${same ? '' : 'disabled'}>같은 합성 <kbd>D</kbd></button>
+        <button data-act="rand" ${sameG ? '' : 'disabled'}>랜덤 합성 <kbd>A</kbd></button>`}
+        <button data-act="sell">판매 +${T.sellVal(u)} <kbd>W</kbd></button></div></div>`);
     } else setH($('selPanel'), `<div class="info muted">유닛을 누르면 선택돼요 · 끌어서 자리 바꾸기<br>${T.JOBS.map((J, j) => `<b style="color:${ART.JOB_COL[j]}">${J.n}</b> ${J.d}`).join('<br>')}</div>`);
 
     // 몬스터 정보
@@ -888,13 +892,14 @@
     const cnt = T.counts(g), filled = g.slots.filter(Boolean).length;
     setH($('holdPanel'), `<h3>보유 현황 <span class="muted">${filled}/${T.NS}칸</span></h3><table class="hold"><tr><th></th>${T.GRADES.slice(0, 6).map(G => `<th style="color:${G.c}">${G.n.slice(0, 2)}</th>`).join('')}</tr>
       ${T.JOBS.map((J, j) => `<tr><td class="jn" style="color:${ART.JOB_COL[j]}">${J.n}</td>${cnt[j].slice(0, 6).map((n, G) => n ? `<td><a href="#" data-act="find" data-j="${j}" data-g="${G}" style="color:${T.GRADES[G].c}">${n}</a></td>` : '<td class="z">·</td>').join('')}</tr>`).join('')}</table>
+      ${cnt.some(r => r[8]) ? `<div style="margin-top:6px;color:${T.GRADES[8].c}">💎 마또 ${T.JOBS.map((J, j) => cnt[j][8] ? `<a href="#" data-act="find" data-j="${j}" data-g="8" style="color:inherit">${J.n} ${cnt[j][8]}</a>` : '').filter(Boolean).join(' · ')}</div>` : ''}
       ${[6, 7].filter(G => cnt.some(r => r[G])).map(G => `<div style="margin-top:6px;color:${T.GRADES[G].c}">${G === 6 ? '검정' : '무지개'} 또잉이 <a href="#" data-act="find" data-j="0" data-g="${G}" style="color:inherit">${cnt.reduce((a, r) => a + r[G], 0)}</a></div>`).join('')}`);
 
     // 직업 강화
     setH($('upPanel'), `<h3>직업 강화 <span class="muted">💎 ${fmt(g.gems)}</span> <button data-act="buyGems" ${g.gold < T.GEM_BUY[0] ? 'disabled' : ''}>💰${T.GEM_BUY[0]} → 💎${T.GEM_BUY[1]}</button></h3><div class="up"><span></span><span class="muted">공격력</span><span class="muted">고유 1</span><span class="muted">고유 2</span>
       ${T.JOBS.map((J, j) => `<span class="jn" style="color:${ART.JOB_COL[j]}">${J.n}</span>` + [0, 1, 2].map(k => {
-        const lv = g.up[j][k], max = k && lv >= 5, cost = T.upCost(g, j, k), U = k ? T.UPG[j][k - 1] : null;
-        return `<button data-act="up" data-j="${j}" data-k="${k}" ${max || g.gems < cost ? 'disabled' : ''} title="${k ? U[0] + ': ' + U[1] : '공격력 +15%/단계 (무제한)'}">${k ? U[0] + ' ' + lv + '/5' : '+' + lv * 15 + '%'}<br><small>${max ? '최대' : '💎 ' + cost}</small></button>`;
+        const lv = g.up[j][k], max = k && lv >= T.UP_MAX, cost = T.upCost(g, j, k), U = k ? T.UPG[j][k - 1] : null;
+        return `<button data-act="up" data-j="${j}" data-k="${k}" ${max || g.gems < cost ? 'disabled' : ''} title="${k ? U[0] + ': ' + U[1] : '공격력 +15%/단계 (무제한)'}">${k ? U[0] + ' ' + lv + '/' + T.UP_MAX : '+' + lv * 15 + '%'}<br><small>${max ? '최대' : '💎 ' + cost}</small></button>`;
       }).join('')).join('')}</div>`);
 
     // 미션: 달성(받기 대기)은 맨 위 + 받기 버튼
@@ -976,11 +981,14 @@
     allClear: ['🏆', '전 난이도 정복', '쉬움~익스트림 6개 난이도 모두 클리어'], bare: ['🧹', '맨주먹', '강화 없이 클리어'], gemHoard: ['💎', '보석 수집가', '보석 500개를 한 번에 들고 있기'],
     seller: ['💸', '판매왕', '모든 판 합쳐 1,000마리 판매'], streak3: ['🔁', '3연승', '3판 연속 클리어'], daily: ['📅', '개근상', '서로 다른 7일에 플레이'],
     xmas: ['🎄', '메리 또잉마스', '크리스마스(12/24~25)에 1판'], santa: ['🎅', '산타 도우미', '모든 판 합쳐 선물상자 몬스터 10개 열기 (크리스마스)'],
-    dexU: ['🧑‍🔬', '또잉이 박사', '도감의 또잉이 50칸 모두 채우기'], dexM: ['🔬', '몬스터 박사', '도감의 일반 몬스터 60종 모두 잡기'],
+    dexU: ['🧑‍🔬', '또잉이 박사', '도감의 또잉이 58칸 모두 채우기 (마또 포함)'], dexM: ['🔬', '몬스터 박사', '도감의 일반 몬스터 60종 모두 잡기'],
     fullBus: ['👥', '만원 버스', '5명 이상 단체전 1판 끝까지'], silver: ['🥈', '아깝다', '단체전 최종 순위 2등 3번'], host5: ['🎤', '방장님', '방을 만들어 단체전 5판 끝까지'],
     goldFish: ['🐟', '황금 낚시꾼', '등불 마을 연못에서 황금 물고기나 아기 고래 낚기'], research: ['🧪', '몬스터 연구가', '몬스터 하나를 연구 3단계까지 (도감에서 확인)'], space: ['🚀', '우주 비행사', '우주 정거장 맵 클리어'],
     grudge3: ['😤', '앙금 청산', '3단계(💢💢💢) 복수 몬스터 처치'], painter: ['🖌️', '화가', '화면 테마(수채화·네온) 모두 써 보기'],
     dexF: ['🎣', '물고기 박사', '도감의 낚시 13종 모두 낚기 (달빛 오징어는 밤에만)'],
+    mato: ['💠', '마또 장인', '마또 만들기 (같은 직업 레전더리 3마리 합성)'], mato4: ['🔷', '마또 사천왕', '서로 다른 직업 마또 4마리 동시에'],
+    matoAll: ['💎', '다이아 군단', '8직업 마또 1마리씩 동시에'], upGod: ['⚒️', '강화의 신', '고유 강화 하나를 30단계(최대)까지'],
+    dexMato: ['📘', '마또 도감', '도감의 마또 8종 모두 모으기'],
   };
   const NM_TIER = n => n >= 35 ? 4 : n >= 25 ? 3 : n >= 15 ? 2 : n >= 5 ? 1 : 0; // 칭호 개수 → 이름 색 (동·은·금·무지개)
   const repOf = p => (typeof p.rp === 'string' && ttl(p).includes(p.rp)) ? TITLES[p.rp][0] + ' ' : ''; // 대표 칭호 (가진 것만)
@@ -1058,18 +1066,19 @@
   let dexDirty = false;
   const DEX_V = [['golden', '💰', '황금 몬스터'], ['fake', '👻', '가짜 또잉이'], ['ghost', '🦉', '반딧불 유령'], ['gift', '🎁', '선물상자'],
     ['slime', '🟢', '분열 슬라임'], ['heal', '🍄', '치유 버섯'], ['inv', '🌫️', '투명 유령'], ['grudge', '😡', '복수 몬스터']];
-  const dexUKeys = () => T.JOBS.flatMap((_, j) => [0, 1, 2, 3, 4, 5].map(G => j + '_' + G)).concat(['h_6', 'h_7']);
+  const dexUKeys = () => T.JOBS.flatMap((_, j) => [0, 1, 2, 3, 4, 5, 8].map(G => j + '_' + G)).concat(['h_6', 'h_7']);
   const dexMKeys = () => T.MONS.slice(1).map(m => m.id);
   const dexCount = () => [dexUKeys().filter(k => DEX.u[k]).length, dexUKeys().length, dexMKeys().filter(k => DEX.m[k]).length + DEX_V.filter(([k]) => DEX.v[k]).length, dexMKeys().length + DEX_V.length];
   function dexSave() {
     if (!dexDirty) return; dexDirty = false; localStorage.setItem('mttd-dex', JSON.stringify(DEX));
     if (dexUKeys().every(k => DEX.u[k])) earn('dexU');
+    if (T.JOBS.every((_, j) => DEX.u[j + '_8'])) earn('dexMato');
     if (T.MONS.slice(1, 61).every(m => DEX.m[m.id])) earn('dexM');
     if (dexFKeys().every(k => DEX.f[k])) earn('dexF');
   }
   function dexScan() {
     if (!g || g.o.test) return;
-    for (const u of g.slots) if (u) { const k = u.g >= 6 ? 'h_' + u.g : u.j + '_' + u.g; if (!DEX.u[k]) { DEX.u[k] = 1; dexDirty = true; } }
+    for (const u of g.slots) if (u) { const k = u.g === 6 || u.g === 7 ? 'h_' + u.g : u.j + '_' + u.g; if (!DEX.u[k]) { DEX.u[k] = 1; dexDirty = true; } }
     dexSave();
   }
   function dexKill(e) {
@@ -1084,7 +1093,7 @@
   function showDex(tab) {
     const [u, un, m, mn] = dexCount(), sil = 'style="filter:brightness(0) opacity(.35)"';
     const body = tab === 'u'
-      ? `<table class="dex"><tr><th></th>${T.GRADES.slice(0, 6).map(G => `<th style="color:${G.c}">${G.n}</th>`).join('')}</tr>${T.JOBS.map((J, j) => `<tr><td style="color:${ART.JOB_COL[j]}">${J.n}</td>${[0, 1, 2, 3, 4, 5].map(G => `<td><img src="${uimg(j, G)}" ${DEX.u[j + '_' + G] ? `title="${T.GRADES[G].n} ${J.n}"` : sil + ' title="???"'}></td>`).join('')}</tr>`).join('')}</table>
+      ? `<table class="dex"><tr><th></th>${[0, 1, 2, 3, 4, 5, 8].map(G => `<th style="color:${T.GRADES[G].c}">${T.GRADES[G].n}</th>`).join('')}</tr>${T.JOBS.map((J, j) => `<tr><td style="color:${ART.JOB_COL[j]}">${J.n}</td>${[0, 1, 2, 3, 4, 5, 8].map(G => `<td><img src="${uimg(j, G)}" ${DEX.u[j + '_' + G] ? `title="${gName(j, G)}${G === 8 ? ' · ' + T.MATO_SK[j][0] + ': ' + T.MATO_SK[j][1] : ''}"` : sil + ' title="???"'}></td>`).join('')}</tr>`).join('')}</table>
         <div class="dexrow">${[6, 7].map(G => `<span><img src="${uimg(0, G)}" ${DEX.u['h_' + G] ? '' : sil}> ${DEX.u['h_' + G] ? gName(0, G) : '???'}</span>`).join('')}</div>`
       : tab === 'f' ? `<div class="dexgrid">${dexFKeys().map(k => { const F = T.FISH[k], rw = T.rewardText(F[2]); return `<span title="${DEX.f[k] ? F[1] + ' · ' + (rw || '꽝') + (F[5] ? ' · 밤에만' : '') : '???'}"><b style="font-size:40px;${DEX.f[k] ? '' : 'filter:brightness(0) opacity(.35)'}">${F[0]}</b><small>${DEX.f[k] ? F[1] : '???'}</small></span>`; }).join('')}</div>`
       : `<div class="dexgrid">${T.MONS.slice(1).map(mo => { const l = resLvOf(mo.id), n = DEX.k[mo.id] || 0, nx = (mo.boss ? T.RES_NB : T.RES_N)[l + 1];

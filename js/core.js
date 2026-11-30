@@ -57,8 +57,18 @@
     { n: '에픽', c: '#a864f0' }, { n: '유니크', c: '#f0a81c' }, { n: '레전더리', c: '#f0463c' },
     { n: '히든', c: '#cfc8ff' }, // 검정 또잉이: 레전더리 8직업 1마리씩 + 목숨 10으로만 얻음
     { n: '무지개', c: '#ff9ee8' }, // 무지개 또잉이: 검정 또잉이 3마리 합성
+    { n: '마또', c: '#7ff0ff' }, // 마또: 같은 직업 레전더리 3마리 합성 (다이아색, 사거리 무제한, 직업마다 마또 스킬)
   ];
   const HID_MUL = 1.3, RAIN_MUL = 4.5; // 무지개는 검정 3마리(1.3×3)보다 조금 더 셈
+  const MATO_MUL = 3.5, FAR = 2600; // FAR: 맵 전체 사거리 (히든·무지개·마또)
+  // 마또 스킬 [이름, 설명] — 직업 순서
+  const MATO_SK = [
+    ['천 개의 검', '베는 수 ×2 · 처형 +50%'], ['화살비', '4번째 공격마다 모든 적에게 화살'], ['운석 낙하', '폭발 범위 ×1.6 · 연쇄 폭발 항상'],
+    ['그림자 분신', '한 번에 두 번 찌르기 · 치명타 +20%'], ['궤도 포격', '공속 +30% · 보스 피해 ×1.5'], ['대지진', '충격파 반경 ×2 · 충격파도 기절 · 기절 +10%'],
+    ['역병', '독 피해 ×1.5 · 번짐 반경 ×3'], ['용의 창', '관통 폭 ×1.5 · 취약 +20%'],
+  ];
+  const UP_MAX = 30; // 고유 강화 최대 단계
+  const sellVal = u => u.g === 8 ? 40 * 32 * 3 : 40 * Math.pow(2, u.g); // 마또는 레전더리 3마리 값
   const DIFFS = [
     // m 체력 배율, spd 이동속도 배율(어려울수록 빠름), lv 시작 목숨(모두 50)
     { n: '쉬움', m: 0.8, st: 60, spd: 0.95, lv: 50 }, { n: '보통', m: 1.15, st: 60, spd: 1, lv: 50 }, { n: '어려움', m: 2.05, st: 60, spd: 1.08, lv: 50 },
@@ -165,7 +175,13 @@
     { id: 'c22', k: 'combo', n: '레전더리 군단', d: '레전더리 5마리 동시에', ok: c => gsum(c, 5) >= 5, rw: { gems: 60 } },
     { id: 'c23', k: 'combo', n: '쌍둥이 전설', d: '같은 직업 레전더리 2마리', ok: c => c.some(r => r[5] >= 2), rw: { gems: 40 } },
     { id: 'c24', k: 'combo', n: '검은 형제', d: '검정 또잉이 2마리 동시에', ok: c => gsum(c, 6) >= 2, rw: { gems: 80 } },
+    { id: 'c25', k: 'combo', n: '첫 마또', d: '마또 1마리 (같은 직업 레전더리 3마리 합성)', ok: c => gsum(c, 8) >= 1, rw: { gems: 60 } },
+    { id: 'c26', k: 'combo', n: '마또 콤비', d: '서로 다른 직업 마또 2마리', ok: c => c.filter(r => r[8]).length >= 2, rw: { gems: 100 } },
+    { id: 'c27', k: 'combo', n: '마또 사천왕', d: '서로 다른 직업 마또 4마리', ok: c => c.filter(r => r[8]).length >= 4, rw: { gems: 200 } },
+    { id: 'c28', k: 'combo', n: '검정과 다이아', d: '검정 또잉이 + 마또 동시에', ok: c => gsum(c, 6) && gsum(c, 8), rw: { gems: 120 } },
   );
+  [[1, { gold: 2000 }], [3, { gems: 100 }], [6, { gems: 200 }]].forEach(([goal, rw]) =>
+    MISSIONS.push({ id: 'mato' + goal, k: 'cum', n: '마또 장인 ' + goal, d: '한 판에 마또 ' + goal + '마리 만들기', key: 'mato', goal, rw }));
   // 도전 미션: 조건을 해내면 완료
   [['x1', '속전속결', '일반 웨이브를 시작 20초 안에 하나도 안 놓치고 전멸 (게임 시간)', g => g.st.quick, { gems: 10 }],
     ['x2', '보스 순삭', '보스를 등장 10초 안에 처치 (게임 시간)', g => g.st.bossFast, { gems: 20 }],
@@ -178,7 +194,9 @@
     ['x9', '특수보스 올킬', '한 판에 특수보스 1~5단계 모두 처치', g => [1, 2, 3, 4, 5].every(k => g.st['spk' + k]), { gems: 60 }],
     ['x10', '보석 부자', '보석 150개 모으기', g => g.gems >= 150, { gold: 1500 }],
     ['x11', '행운의 7,700', '골드를 정확히 7,700으로 맞추기', g => g.st.lucky, { gems: 30 }],
-    ['x12', '강화 장인', '한 직업의 고유 강화 2개를 모두 5/5', g => g.up.some(r => r[1] >= 5 && r[2] >= 5), { gold: 2000 }],
+    ['x12', '강화 장인', '한 직업의 고유 강화 2개를 모두 5단계', g => g.up.some(r => r[1] >= 5 && r[2] >= 5), { gold: 2000 }],
+    ['x13', '강화 달인', '고유 강화 하나를 15단계', g => g.up.some(r => r[1] >= 15 || r[2] >= 15), { gems: 100 }],
+    ['x14', '강화 신', '고유 강화 하나를 30단계(최대)', g => g.up.some(r => r[1] >= UP_MAX || r[2] >= UP_MAX), { gems: 300 }],
   ].forEach(([id, n, d, ok, rw]) => MISSIONS.push({ id, k: 'chal', n, d, ok, rw }));
   // 추가 누적 미션
   [[10, { gold: 300 }], [30, { gold: 800 }]].forEach(([goal, rw]) => MISSIONS.push({ id: 'sell' + goal, k: 'cum', n: '판매 ' + goal, d: '또잉이 ' + goal + '마리 판매', key: 'sells', goal, rw }));
@@ -205,6 +223,7 @@
     ['h13', '소원을 말해봐', '한 판에 별똥별 5개 잡기', g => g.st.stars >= 5, { gems: 30 }],
     ['h14', '유령 사냥꾼', '한 판에 반딧불 유령 5마리 처치', g => g.st.ghost >= 5, { gems: 30 }],
     ['h15', '자정의 사냥꾼', '자정의 박쥐 왕 처치', g => g.st.midKill, { gems: 50 }],
+    ['h16', '마또 올스타', '8직업 마또 1마리씩 동시에', (g, c) => all8(c, 8), { gems: 500 }],
   ].forEach(([id, n, d, ok, rw]) => MISSIONS.push({ id, k: 'secret', n, d, ok, rw }));
 
   // 웨이브 카드: 보스 스테이지를 넘길 때마다 3장 중 1장. 등급 c 일반 / r 희귀 / l 전설 / x 도박(위험+보상)
@@ -379,7 +398,7 @@
       cards: null, cardsN: 0, cardLog: [], rerolls: 3, bossCut: 0, xmas: !!o.xmas, wseed: (o.wseed != null ? o.wseed : Math.imul(o.seed, 2654435761)) >>> 0,
       mascJ: o.seed % 8, mascT: 40, boltT: 12, mapId: M.id, bless: [], shop: null, potT: 0,
       uid: 1, eid: 1, up: JOBS.map(() => [0, 0, 0]), picks: [], spCd: [0, 0, 0, 0, 0], auto: false, autoT: 0, mT: 0,
-      st: { kills: 0, boss: 0, draws: 0, merges: 0, ups: 0, streak: 0, sp: 0, clutch: 0, sellLeg: 0, konami: 0, hidden: 0, shiny: 0, golden: 0, sells: 0, quick: 0, bossFast: 0, infSt: 0, spk1: 0, spk2: 0, spk3: 0, spk4: 0, spk5: 0, maxU: 0, bossLeak: 0, lucky: 0, fake: 0, rainbow: 0, shadow: 0, ghost: 0, stars: 0, midnight: 0, midKill: 0, gifts: 0, cardsUsed: 0 }, leaked: false,
+      st: { kills: 0, boss: 0, draws: 0, merges: 0, ups: 0, streak: 0, sp: 0, clutch: 0, sellLeg: 0, konami: 0, hidden: 0, shiny: 0, golden: 0, sells: 0, quick: 0, bossFast: 0, infSt: 0, spk1: 0, spk2: 0, spk3: 0, spk4: 0, spk5: 0, maxU: 0, bossLeak: 0, lucky: 0, fake: 0, rainbow: 0, mato: 0, shadow: 0, ghost: 0, stars: 0, midnight: 0, midKill: 0, gifts: 0, cardsUsed: 0 }, leaked: false,
       mdone: {}, mready: {}, dps: [], ev: [], over: null, seen: {}, fishS: 0, gq: [], gqN: [], gqT: 0,
     };
     blessSlots(g);
@@ -447,6 +466,7 @@
   function mergeSame(g, i, quiet) {
     const u = g.slots[i];
     if (u && u.g === 6) return mergeRainbow(g, i, quiet);
+    if (u && u.g === 5) return mergeMato(g, i, quiet);
     if (!u || u.g >= 5) return false;
     const k = g.slots.findIndex((v, x) => v && x !== i && v.j === u.j && v.g === u.g);
     if (k < 0) { if (!quiet) toast(g, '같은 직업·같은 등급이 하나 더 필요해요'); return false; }
@@ -467,6 +487,15 @@
     place(g, 0, 7, i);
     g.st.merges++; g.st.rainbow++; ev(g, 'merge', { i, G: 7 }); ev(g, 'rainbow', { i });
     toast(g, '🌈 무지개 또잉이 탄생!');
+    return true;
+  }
+  function mergeMato(g, i, quiet) { // 같은 직업 레전더리 3마리 → 그 직업 마또
+    const u = g.slots[i], ks = g.slots.map((v, x) => v && x !== i && v.j === u.j && v.g === 5 ? x : -1).filter(x => x >= 0).slice(0, 2);
+    if (ks.length < 2) { if (!quiet) toast(g, `${JOBS[u.j].n} 레전더리 3마리가 있어야 ${JOBS[u.j].n} 마또가 돼요`); return false; }
+    for (const x of ks.concat(i)) g.slots[x] = null;
+    place(g, u.j, 8, i);
+    g.st.merges++; g.st.mato++; ev(g, 'merge', { i, G: 8 }); ev(g, 'mato', { i, j: u.j });
+    toast(g, `💎 ${JOBS[u.j].n} 마또 탄생! 마또 스킬: ${MATO_SK[u.j][0]}`);
     return true;
   }
   function mergeRandom(g, i) {
@@ -498,7 +527,7 @@
   }
   function sell(g, i) {
     const u = g.slots[i]; if (!u) return 0;
-    const v = 40 * Math.pow(2, u.g);
+    const v = sellVal(u);
     if (u.g === 5) g.st.sellLeg = 1;
     g.st.sells++;
     g.slots[i] = null; g.gold += v; ev(g, 'sell', { i, v });
@@ -557,7 +586,7 @@
     return true;
   }
   function upgrade(g, j, k) {
-    if (k > 0 && g.up[j][k] >= 5) { toast(g, '최대 단계예요'); return false; }
+    if (k > 0 && g.up[j][k] >= UP_MAX) { toast(g, '최대 단계예요'); return false; }
     const c = upCost(g, j, k);
     if (g.gems < c) { toast(g, '보석이 부족해요'); return false; }
     g.gems -= c; g.up[j][k]++; g.st.ups++; ev(g, 'up', { j, k });
@@ -581,7 +610,7 @@
   // ---------- 유닛 능력치 (등급·강화 반영) ----------
   const T4 = (G, a, b, base = 1) => G === 4 ? a : G === 5 ? b : base;
   function ustat(g, u, i) {
-    const J = JOBS[u.j], G = u.g, [a, b, c] = g.up[u.j];
+    const J = JOBS[u.j], mato = u.g === 8, G = mato ? 5 : u.g, [a, b, c] = g.up[u.j];
     const s = { dmg: J.dmg * Math.pow(2.4, G) * (1 + 0.15 * a), rate: J.as, r: J.r };
     switch (u.j) {
       case 0: s.n = [3, 3, 3, 3, 4, 6][G] + b; s.dmg *= (1 + 0.2 * b) * (1 + 0.2 * c); s.r *= T4(G, 1.15, 1.3);
@@ -609,6 +638,19 @@
     if (u.j === 5) s.stun += g.buff.stun;
     if (u.j === 6) s.poison *= (1 + g.buff.poison) * (wet(g) ? 0.8 : 1);
     if (weather(g) === 'fog' && s.r < 2000) s.r *= 0.9;
+    if (mato) {
+      s.dmg *= MATO_MUL; s.r = FAR; s.mato = true;
+      switch (u.j) {
+        case 0: s.n *= 2; s.exec += 0.5; break;
+        case 1: s.rain = 4; break;
+        case 2: s.rad *= 1.6; s.chain = 1; break;
+        case 3: s.dbl = true; s.crit += 0.2; break;
+        case 4: s.rate *= 1.3; s.bossM *= 1.5; break;
+        case 5: s.waveR = (s.waveR || 60) * 2; s.waveStun = true; s.stun += 0.1; break;
+        case 6: s.poison *= 1.5; s.spread = (s.spread || 40) * 3; break;
+        case 7: s.w *= 1.5; s.vuln += 0.2; break;
+      }
+    }
     return s;
   }
 
@@ -727,7 +769,7 @@
   // jj·G로 다른 직업/등급처럼 공격 가능 (히든 = 8직업 레전더리 공격 × HID_MUL). 피해 기록은 u에
   function attack(g, u, i, jj = u.j, G = u.g, mul = 1) {
     const [x, y] = SLOTS[i], s = ustat(g, { j: jj, g: G }, i);
-    s.dmg *= mul;
+    s.dmg *= mul; if (u.g >= 6) s.r = FAR; // 히든·무지개·마또는 모든 공격이 맵 전체 사거리
     let tg = null, inR = null;
     if (jj === 4) {
       let best = -1;
@@ -748,6 +790,7 @@
         const ts = inR.slice(0, s.n); E.pts = ts.map(e => [e.x, e.y]);
         for (const e of ts) hit(g, e, s.dmg, {}, u);
         for (const e of inR.slice(s.n, s.n + s.pierce)) hit(g, e, s.dmg * 0.6, {}, u);
+        if (s.rain && (u.rn = (u.rn || 0) + 1) % s.rain === 0) { E.rain = true; for (const e of inR) if (!e.dead) hit(g, e, s.dmg, {}, u); } // 🏹 화살비
         break;
       }
       case 2: {
@@ -757,8 +800,7 @@
         break;
       }
       case 3: {
-        const cr = g.rng() < s.crit; E.crit = cr;
-        hit(g, tg, s.dmg * (cr ? s.cm : 1), {}, u);
+        for (let k = s.dbl ? 2 : 1; k > 0 && !tg.dead; k--) { const cr = g.rng() < s.crit; E.crit = E.crit || cr; hit(g, tg, s.dmg * (cr ? s.cm : 1), {}, u); }
         break;
       }
       case 4: {
@@ -930,7 +972,7 @@
     for (let i = 0; i < NS; i++) {
       const u = g.slots[i]; if (!u) continue;
       if (u.frz > 0) { u.frz -= dt; continue; } // 블루스크린에 멈춤
-      if (u.g >= 6) { // 히든·무지개: 8직업 레전더리 공격을 각자 쿨타임으로 모두
+      if (u.g === 6 || u.g === 7) { // 히든·무지개: 8직업 레전더리 공격을 각자 쿨타임으로 모두
         if (!u.cds) u.cds = JOBS.map(() => 0);
         for (let jj = 0; jj < JOBS.length; jj++) {
           u.cds[jj] -= dt;
@@ -961,10 +1003,10 @@
     }
   }
 
-  // 멀티 관전용 판 압축: 칸마다 1글자(chr(48+직업×8+등급), 빈칸 '.'), 적 1마리 4글자(몬스터, 거리/4 상·하위 6비트, 체력 0~15)
+  // 멀티 관전용 판 압축: 칸마다 1글자(chr(48+직업×9+등급), 빈칸 '.'), 적 1마리 4글자(몬스터, 거리/4 상·하위 6비트, 체력 0~15)
   const ch = v => String.fromCharCode(48 + v);
   function snap(g) {
-    const u = g.slots.map(s => s ? ch(s.j * 8 + s.g) : '.').join('');
+    const u = g.slots.map(s => s ? ch(s.j * 9 + s.g) : '.').join('');
     let e = '';
     for (const x of g.en.slice(0, 80)) {
       const q = Math.min(4095, Math.round(x.d / 4));
@@ -973,7 +1015,7 @@
     return { u, e };
   }
   function unsnap(s) {
-    const units = [...(s.u || '')].map(c => c === '.' ? null : { j: Math.floor((c.charCodeAt(0) - 48) / 8), g: (c.charCodeAt(0) - 48) % 8 });
+    const units = [...(s.u || '')].map(c => c === '.' ? null : { j: Math.floor((c.charCodeAt(0) - 48) / 9), g: (c.charCodeAt(0) - 48) % 9 });
     const en = [], e = s.e || '';
     for (let k = 0; k + 3 < e.length; k += 4) {
       const v = i => e.charCodeAt(k + i) - 48;
@@ -1025,6 +1067,6 @@
     W: M.W, H: M.H, L, PTS, SLOTS, NS, ORDER, LIT, LAMP_R: M.lampR, mapId: M.id, useMap, buy, SHOP, star, midnight, CARDS, RAR, cardText, chooseCard, rerollCards, WEATHER, weather, weatherAt, gust, BOSS_SK, drawCost, posAt, STEP: 1 / 30,
     JOBS, GRADES, DIFFS, SPEEDS, TRAITS, MONS, SPECIAL, SP_CD, UPG, MISSIONS,
     create, step, draw, draw10, buyGems, GEM_BUY, mergeSame, mergeRandom, mergeAll, sell, swap, upgrade, upCost, pick, summonSpecial,
-    ustat, counts, rewardText, seatJob, claim, claimAll, stageOf, canHidden, hidCost, unlockHidden, secret, HID_MUL, RAIN_MUL, snap, unsnap, test, NEWMOB, invHid, FISH, fish, hasPond, inZG, ZG_SPD, RES_N, RES_NB, RES_B, resLv,
+    ustat, counts, rewardText, seatJob, claim, claimAll, stageOf, canHidden, hidCost, unlockHidden, secret, HID_MUL, RAIN_MUL, MATO_MUL, MATO_SK, UP_MAX, sellVal, snap, unsnap, test, NEWMOB, invHid, FISH, fish, hasPond, inZG, ZG_SPD, RES_N, RES_NB, RES_B, resLv,
   };
 })(window);

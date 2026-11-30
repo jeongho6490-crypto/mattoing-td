@@ -293,11 +293,24 @@
     for (const [x, y, r] of [[14, 28, 6], [108, 70, 5], [18, 66, 4], [104, 16, 4.5], [10, 104, 4]]) sparkle(c, x, y, r, '#ffffff');
   }
 
+  function drawMato(c, j) { // 마또: 그 직업 레전더리 또잉이를 다이아색으로 + 반짝이·다이아 왕관
+    const src = mk(120, 120); drawTtoing(src.getContext('2d'), j, 5);
+    const out = mk(120, 120), o = out.getContext('2d');
+    o.filter = 'brightness(1.25) contrast(1.1)'; o.drawImage(src, 0, 0); o.filter = 'none';
+    o.globalCompositeOperation = 'color';
+    const g = o.createLinearGradient(10, 10, 110, 110); ['#e8fdff', '#7ff0ff', '#3aa8ff', '#b8f4ff'].forEach((col, i) => g.addColorStop(i / 3, col));
+    o.fillStyle = g; o.fillRect(0, 0, 120, 120);
+    o.globalCompositeOperation = 'destination-in'; o.drawImage(src, 0, 0);
+    c.save(); c.shadowColor = '#7ff0ff'; c.shadowBlur = 16; c.drawImage(out, 0, 0); c.restore();
+    c.beginPath(); c.moveTo(60, 2); c.lineTo(70, 12); c.lineTo(60, 24); c.lineTo(50, 12); c.closePath(); F(c, lin(c, 50, 2, 70, 24, '#ffffff', '#3ac8ff'), '#0e4a6a', 1.5); // 다이아
+    for (const [x, y, r] of [[14, 30, 6], [106, 64, 5], [16, 70, 4], [102, 22, 4.5], [12, 104, 4], [104, 104, 3.5]]) sparkle(c, x, y, r, '#e8fdff');
+  }
+
   function plain() { if (!cache.plain) { const cv = mk(120, 120); drawTtoing(cv.getContext('2d'), 0, 0, false, true); cache.plain = cv; } return cache.plain; }
   function unit(j, G, sleep) { // sleep: 눈 감은 졸린 또잉이 (히든은 안 잠)
-    sleep = !!sleep && G < 6;
+    sleep = !!sleep && G < 6; // 히든·무지개·마또는 안 잠
     const k = 'u' + j + '_' + G + (sleep ? 'z' : '');
-    if (!cache[k]) { const cv = mk(120, 120); (G === 7 ? drawRainbow : G === 6 ? drawHidden : drawTtoing)(cv.getContext('2d'), j, G, sleep); cache[k] = cv; }
+    if (!cache[k]) { const cv = mk(120, 120); (G === 8 ? drawMato : G === 7 ? drawRainbow : G === 6 ? drawHidden : drawTtoing)(cv.getContext('2d'), j, G, sleep); cache[k] = cv; }
     return cache[k];
   }
 
