@@ -11,7 +11,7 @@
   const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'K' : Math.round(n).toLocaleString();
   const pct = v => Math.round(v * 100) + '%';
   const mmss = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-  const gName = (j, G) => G === 6 ? '히든 · 검정 또잉이' : G === 7 ? '히든 · 무지개 또잉이' : G === 8 ? T.JOBS[j].n + ' 마또' : T.GRADES[G].n + ' ' + T.JOBS[j].n;
+  const gName = (j, G) => G === 6 ? '히든 · 검정 또잉이' : G === 7 ? '히든 · 무지개 또잉이' : T.GRADES[G].n + ' ' + T.JOBS[j].n;
   const urls = {};
   const uimg = (j, G) => urls[j + '_' + G] || (urls[j + '_' + G] = ART.unit(j, G).toDataURL());
   const mimg = id => urls['m' + id] || (urls['m' + id] = ART.mon(id).toDataURL());
@@ -48,12 +48,12 @@
   const opts = (arr, cur) => arr.map((v, i) => `<option value="${v[0]}"${v[0] === cur ? ' selected' : ''}>${v[1]}</option>`).join('');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // 설정 입력칸: 처음 화면(o-)과 대기실(l-)이 같은 걸 씀
-  const OPTF = [['map', '맵'], ['speed', '속도'], ['diff', '난이도'], ['mode', '모드'], ['gold0', '시작 골드', 0, 9999, 600], ['goldStage', '스테이지당 골드', 0, 9999, 200], ['wait', '웨이브 대기(초)', 1, 120, 10], ['hpPct', '몬스터 체력(%)', 10, 1000, 100]];
+  const OPTF = [['map', '맵'], ['speed', '속도'], ['diff', '난이도'], ['mode', '모드'], ['gold0', '시작 골드', 0, 9999, 1500], ['goldStage', '스테이지당 골드', 0, 9999, 500], ['wait', '웨이브 대기(초)', 1, 120, 10], ['hpPct', '몬스터 체력(%)', 10, 1000, 100]];
   // 칩으로 고르고, 골드·대기·체력은 직접 입력도 됨. 값은 각 항목의 input(#px-k)에 들어 있음
   const PRESET = {
     map: TDMAPS.map((m, i) => [i, m.n, m.d]), speed: T.SPEEDS.map(s => [s, 'x' + s]), diff: T.DIFFS.map((d, i) => [i, d.n, `체력 ×${d.m} · 속도 ×${d.spd} · ${d.st}스테이지`]),
     mode: [[0, '일반'], [1, '무한', '목숨 99로 시작해 0이 될 때까지 계속. 60스테이지 이후에도 몬스터가 계속 강해져요']],
-    gold0: [300, 600, 1000, 2000], goldStage: [100, 200, 300, 500], wait: [5, 10, 15, 30, 60], hpPct: [50, 100, 150, 200, 300],
+    gold0: [750, 1500, 2500, 5000], goldStage: [250, 500, 750, 1250], wait: [5, 10, 15, 30, 60], hpPct: [50, 100, 150, 200, 300],
   };
   const optFields = px => OPTF.map(([k, n, a, b, d]) => `<div class="opt"><div class="opt-name">${n}</div><div class="chips">
     ${PRESET[k].map(p => [].concat(p)).map(([v, l = v, tip]) => `<button type="button" class="chip" data-act="chip" data-px="${px}" data-k="${k}" data-v="${v}"${tip ? ` title="${tip}"` : ''}>${l}</button>`).join('')}
@@ -70,7 +70,7 @@
   };
   function cleanOpt(o) { // 다른 사람(방장)이 보낸 값도 여기서 검사
     const n = (v, a, b, d) => { v = Math.round(+v); return Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d; };
-    return { map: n(o.map, 0, TDMAPS.length - 1, 0), speed: T.SPEEDS.includes(+o.speed) ? +o.speed : 2, diff: n(o.diff, 0, T.DIFFS.length - 1, 1), mode: +o.mode === 1 ? 1 : 0, gold0: n(o.gold0, 0, 9999, 600), goldStage: n(o.goldStage, 0, 9999, 200), wait: n(o.wait, 1, 120, 10), hpPct: n(o.hpPct, 10, 1000, 100) };
+    return { map: n(o.map, 0, TDMAPS.length - 1, 0), speed: T.SPEEDS.includes(+o.speed) ? +o.speed : 2, diff: n(o.diff, 0, T.DIFFS.length - 1, 1), mode: +o.mode === 1 ? 1 : 0, gold0: n(o.gold0, 0, 9999, 1500), goldStage: n(o.goldStage, 0, 9999, 500), wait: n(o.wait, 1, 120, 10), hpPct: n(o.hpPct, 10, 1000, 100) };
   }
   $('oSetup').insertAdjacentHTML('beforeend', optFields('o'));
   $('lbSetup').innerHTML = optFields('l');
@@ -81,15 +81,15 @@
   $('oNick').value = localStorage.getItem('mttd-nick') || '';
   const HELP = [
     '<b>뽑기</b>(100골드)로 노멀 또잉이를 뽑아요. 직업은 8가지 중 무작위이고, 뽑을 때마다 보석도 1~3개 받아요.',
-    '같은 직업, 같은 등급 <b>2마리</b>를 합성하면 한 등급 위 또잉이 1마리가 돼요. 결과 직업은 8가지 중 무작위예요. 노멀 → 커먼 → 레어 → 에픽 → 유니크 → 레전더리 6단계이고, 합칠 수 있는 또잉이에는 금색 ▲가 떠요.',
+    '같은 직업, 같은 등급 <b>2마리</b>를 합성하면 한 등급 위 또잉이 1마리가 돼요. 결과 직업은 8가지 중 무작위예요. 노멀 → 커먼 → 레어 → 에픽 → 유니크 → 레전더리 6단계(그다음은 다이아)이고, 합칠 수 있는 또잉이에는 금색 ▲가 떠요.',
     '같은 등급이면 직업이 달라도 <b>3마리</b>를 <b>랜덤 합성</b>할 수 있어요. 10% 확률로 두 등급이 올라요.',
-    '<b>💎 마또</b>: 같은 직업 <b>레전더리 3마리</b>를 같은 합성하면 그 직업 마또(다이아색)가 돼요. 사거리 무제한, 공격력 ×3.5에 직업마다 마또 스킬이 붙어요. 검정·무지개 또잉이도 모든 공격이 사거리 무제한이에요.',
+    '<b>💎 다이아</b>: 레전더리 다음 등급이에요. 같은 직업 <b>레전더리 3마리</b>를 같은 합성하면 그 직업 다이아가 돼요. 사거리 무제한, 공격력 ×3.5에 직업마다 다이아 스킬이 붙어요. <b>8직업 다이아 1마리씩</b>을 모으면 검정 또잉이(×15)를, 검정 3마리로 무지개 또잉이(×50)를 만들 수 있어요. 모두 사거리 무제한이에요.',
     '골드는 몬스터를 잡아서가 아니라 <b>웨이브의 몬스터를 모두 정리한 순간</b> 들어와요. 그래서 다음 웨이브 전에 뽑기와 합성을 해요. 시작 골드와 스테이지당 골드는 왼쪽에서 바꿀 수 있어요.',
     '다음 웨이브 타이머는 <b>이전 웨이브가 모두 사라진 뒤</b>에 흘러요. 대기 시간은 화면에 보이는 초 기준이라 배속과 상관없어요.',
     '몬스터는 왼쪽 위 <b>나무 문</b>으로 들어와 나선 길을 돌아 <b>가운데 제단</b>으로 빠져나가요. 빠져나가면 목숨이 줄어요(보스는 10). 목숨은 50이에요(무한 모드는 99). 난이도가 어려울수록 몬스터 체력이 많고 조금씩 더 빨라요.',
-    '10스테이지마다 <b>보스</b>가 나와요. 잡으면 <b>선택시민</b>으로 원하는 직업을 골라 받아요. 마지막 스테이지(기본 60, 나이트메어 70, 익스트림 80)까지 막으면 승리, 마지막 보스를 놓치면 바로 탈락이에요.',
+    '10스테이지마다 <b>보스</b>가 나와요. 잡으면 <b>선택시민</b>으로 원하는 직업을 골라 받아요. 마지막 150스테이지까지 막으면 승리, 마지막 보스를 놓치면 바로 탈락이에요.',
     '몬스터마다 <b>특성</b>이 있어요(질주, 거구, 보호막, 재생, 장갑, 회피, 분노, 분열, 무리). 게임 중 오른쪽 몬스터 정보에서 확인하세요.',
-    '<b>직업 강화</b>: 보석으로 직업마다 공격력과 고유 능력을 올려요. 그 직업 전체(앞으로 뽑을 것 포함)에 적용되고 되돌릴 수 없어요. 고유 능력은 최대 30단계까지 올라가요.',
+    '<b>직업 강화</b>: 보석으로 직업마다 공격력과 고유 능력을 올려요. 그 직업 전체(앞으로 뽑을 것 포함)에 적용되고 되돌릴 수 없어요. 고유 능력은 직업마다 4가지, 각각 최대 5단계까지 올라가요.',
     '<b>유니크·레전더리</b> 또잉이는 직업마다 전용 능력이 생겨요. 사거리가 늘고 공격 방식이 강해져요.',
     '<b>특수보스</b>는 원할 때 불러서 잡으면 골드를 줘요. 놓쳐도 목숨은 안 깎여요.',
     '<b>🃏 웨이브 카드</b>: 보스 스테이지를 넘길 때마다 카드 3장 중 1장을 골라요. 일반·<span style="color:#8fc0ff">희귀</span>·<span style="color:#ffd34d">전설</span>·<span style="color:#d0a8ff">도박</span>(위험+보상) 등급이 있고, 보석 10으로 다시 뽑을 수 있어요(판당 3번). 같은 직업 카드 3장이면 세트 효과! 단체전에서는 관전 화면 아래 이모지로 <b>응원</b>을 보낼 수 있어요.',
@@ -433,7 +433,7 @@
       case 6: P({ k: 'shot', c: '#8ff5d2', w: 3, life: 0.12 }); P({ k: 'boom', x: e.tx, y: e.ty, r: e.rad || 18, c: '#4fd1a8', life: 0.35 }); break;
       case 7: P({ k: 'beam', l: e.line, c: '#a9d4ff', life: 0.18 }); break;
     }
-    if (e.rain) P({ k: 'boom', x: e.tx, y: e.ty, r: 160, c: '#7ff0ff', life: 0.45 }); // 💎 궁수 마또 화살비
+    if (e.rain) P({ k: 'boom', x: e.tx, y: e.ty, r: 160, c: '#7ff0ff', life: 0.45 }); // 💎 궁수 다이아 화살비
   }
 
   // ---------- 그리기 ----------
@@ -869,9 +869,9 @@
       setH($('selPanel'), `<img src="${uimg(u.j, u.g)}" alt="">
         <div class="info"><div class="name" style="color:${T.GRADES[u.g].c}">${gName(u.j, u.g)}${u.shiny ? ' <span style="color:#fff6a8">✨ 반짝</span>' : ''}</div>
         <div class="stats"><span>공격력 <b>${fmt(s.dmg)}</b></span><span>공속 <b>${s.rate.toFixed(2)}</b>/초</span><span>사거리 <b>${s.r >= 2000 ? '맵 전체' : Math.round(s.r)}</b></span></div>
-        <div class="muted">${extra(u, s)}${s.mato ? `<br><b style="color:${T.GRADES[8].c}">💎 마또 스킬 · ${T.MATO_SK[u.j][0]}</b>: ${T.MATO_SK[u.j][1]} · 공격력 ×${T.MATO_MUL}` : ''}${(g.night || M.lit) && T.LIT[sel] ? ' · 🏮 등불 사거리 +10%' : ''}${g.bless.includes(sel) ? ' · ✨ 축복 칸 공격력 +20%' : ''}</div>
+        <div class="muted">${extra(u, s)}${s.mato ? `<br><b style="color:${T.GRADES[8].c}">💎 다이아 스킬 · ${T.MATO_SK[u.j][0]}</b>: ${T.MATO_SK[u.j][1]} · 공격력 ×${T.MATO_MUL}` : ''}${(g.night || M.lit) && T.LIT[sel] ? ' · 🏮 등불 사거리 +10%' : ''}${g.bless.includes(sel) ? ' · ✨ 축복 칸 공격력 +20%' : ''}</div>
         <div class="muted">이번 스테이지 피해 ${fmt(u.dmg)} · 처치 ${u.kl}</div>
-        <div class="btns">${u.g === 8 ? '' : u.g === 5 ? `<button data-act="same" ${same ? '' : 'disabled'} title="같은 직업 레전더리 3마리 → ${T.JOBS[u.j].n} 마또">마또 합성 (${cnt[u.j][5]}/3) <kbd>D</kbd></button>` : `<button data-act="same" ${same ? '' : 'disabled'}>같은 합성 <kbd>D</kbd></button>
+        <div class="btns">${u.g === 8 ? '' : u.g === 5 ? `<button data-act="same" ${same ? '' : 'disabled'} title="같은 직업 레전더리 3마리 → 다이아 ${T.JOBS[u.j].n}">다이아 합성 (${cnt[u.j][5]}/3) <kbd>D</kbd></button>` : `<button data-act="same" ${same ? '' : 'disabled'}>같은 합성 <kbd>D</kbd></button>
         <button data-act="rand" ${sameG ? '' : 'disabled'}>랜덤 합성 <kbd>A</kbd></button>`}
         <button data-act="sell">판매 +${T.sellVal(u)} <kbd>W</kbd></button></div></div>`);
     } else setH($('selPanel'), `<div class="info muted">유닛을 누르면 선택돼요 · 끌어서 자리 바꾸기<br>${T.JOBS.map((J, j) => `<b style="color:${ART.JOB_COL[j]}">${J.n}</b> ${J.d}`).join('<br>')}</div>`);
@@ -890,14 +890,13 @@
 
     // 보유 현황
     const cnt = T.counts(g), filled = g.slots.filter(Boolean).length;
-    setH($('holdPanel'), `<h3>보유 현황 <span class="muted">${filled}/${T.NS}칸</span></h3><table class="hold"><tr><th></th>${T.GRADES.slice(0, 6).map(G => `<th style="color:${G.c}">${G.n.slice(0, 2)}</th>`).join('')}</tr>
-      ${T.JOBS.map((J, j) => `<tr><td class="jn" style="color:${ART.JOB_COL[j]}">${J.n}</td>${cnt[j].slice(0, 6).map((n, G) => n ? `<td><a href="#" data-act="find" data-j="${j}" data-g="${G}" style="color:${T.GRADES[G].c}">${n}</a></td>` : '<td class="z">·</td>').join('')}</tr>`).join('')}</table>
-      ${cnt.some(r => r[8]) ? `<div style="margin-top:6px;color:${T.GRADES[8].c}">💎 마또 ${T.JOBS.map((J, j) => cnt[j][8] ? `<a href="#" data-act="find" data-j="${j}" data-g="8" style="color:inherit">${J.n} ${cnt[j][8]}</a>` : '').filter(Boolean).join(' · ')}</div>` : ''}
+    setH($('holdPanel'), `<h3>보유 현황 <span class="muted">${filled}/${T.NS}칸</span></h3><table class="hold"><tr><th></th>${[0, 1, 2, 3, 4, 5, 8].map(G => T.GRADES[G]).map(G => `<th style="color:${G.c}">${G.n.slice(0, 2)}</th>`).join('')}</tr>
+      ${T.JOBS.map((J, j) => `<tr><td class="jn" style="color:${ART.JOB_COL[j]}">${J.n}</td>${[0, 1, 2, 3, 4, 5, 8].map(G => [cnt[j][G], G]).map(([n, G]) => n ? `<td><a href="#" data-act="find" data-j="${j}" data-g="${G}" style="color:${T.GRADES[G].c}">${n}</a></td>` : '<td class="z">·</td>').join('')}</tr>`).join('')}</table>
       ${[6, 7].filter(G => cnt.some(r => r[G])).map(G => `<div style="margin-top:6px;color:${T.GRADES[G].c}">${G === 6 ? '검정' : '무지개'} 또잉이 <a href="#" data-act="find" data-j="0" data-g="${G}" style="color:inherit">${cnt.reduce((a, r) => a + r[G], 0)}</a></div>`).join('')}`);
 
     // 직업 강화
-    setH($('upPanel'), `<h3>직업 강화 <span class="muted">💎 ${fmt(g.gems)}</span> <button data-act="buyGems" ${g.gold < T.GEM_BUY[0] ? 'disabled' : ''}>💰${T.GEM_BUY[0]} → 💎${T.GEM_BUY[1]}</button></h3><div class="up"><span></span><span class="muted">공격력</span><span class="muted">고유 1</span><span class="muted">고유 2</span>
-      ${T.JOBS.map((J, j) => `<span class="jn" style="color:${ART.JOB_COL[j]}">${J.n}</span>` + [0, 1, 2].map(k => {
+    setH($('upPanel'), `<h3>직업 강화 <span class="muted">💎 ${fmt(g.gems)}</span> <button data-act="buyGems" ${g.gold < T.GEM_BUY[0] ? 'disabled' : ''}>💰${T.GEM_BUY[0]} → 💎${T.GEM_BUY[1]}</button></h3><div class="up"><span></span><span class="muted">공격력</span><span class="muted">고유 1</span><span class="muted">고유 2</span><span class="muted">고유 3</span><span class="muted">고유 4</span>
+      ${T.JOBS.map((J, j) => `<span class="jn" style="color:${ART.JOB_COL[j]}">${J.n}</span>` + [0, 1, 2, 3, 4].map(k => {
         const lv = g.up[j][k], max = k && lv >= T.UP_MAX, cost = T.upCost(g, j, k), U = k ? T.UPG[j][k - 1] : null;
         return `<button data-act="up" data-j="${j}" data-k="${k}" ${max || g.gems < cost ? 'disabled' : ''} title="${k ? U[0] + ': ' + U[1] : '공격력 +15%/단계 (무제한)'}">${k ? U[0] + ' ' + lv + '/' + T.UP_MAX : '+' + lv * 15 + '%'}<br><small>${max ? '최대' : '💎 ' + cost}</small></button>`;
       }).join('')).join('')}</div>`);
@@ -959,7 +958,7 @@
     if (!T.canHidden(g)) return;
     openModal('hidden', `<div class="result"><h2>히든 직업을 여시겠습니까?</h2>
       <img src="${uimg(0, 6)}" alt="검정 또잉이" style="width:130px;height:130px">
-      <p>레전더리 8직업 1마리씩을 모두 바쳐 <b>검정 또잉이</b>로 바꿔요.<br>검정 또잉이는 8직업 레전더리 공격을 모두 쓰고, 공격력도 ${T.HID_MUL}배예요.</p>
+      <p>다이아 8직업 1마리씩을 모두 바쳐 <b>검정 또잉이</b>로 바꿔요.<br>검정 또잉이는 8직업 레전더리 공격을 모두 쓰고, 공격력도 ${T.HID_MUL}배예요.</p>
       <p style="color:var(--bad);font-weight:700">${T.hidCost(g) ? `대가: 목숨 ${T.hidCost(g)} (지금 ❤ ${g.lives} → ${g.lives - T.hidCost(g)})` : '대가: 무료 (검은 할인)'}</p>
       <div class="row center"><button class="big pink" data-act="hiddenYes">예 (${T.hidCost(g) ? '목숨 −' + T.hidCost(g) : '무료'})</button><button class="big" data-act="close">아니요</button></div>
       <p class="muted">아니요를 눌러도 나중에 위쪽 [히든 열기] 버튼으로 열 수 있어요</p></div>`);
@@ -981,14 +980,14 @@
     allClear: ['🏆', '전 난이도 정복', '쉬움~익스트림 6개 난이도 모두 클리어'], bare: ['🧹', '맨주먹', '강화 없이 클리어'], gemHoard: ['💎', '보석 수집가', '보석 500개를 한 번에 들고 있기'],
     seller: ['💸', '판매왕', '모든 판 합쳐 1,000마리 판매'], streak3: ['🔁', '3연승', '3판 연속 클리어'], daily: ['📅', '개근상', '서로 다른 7일에 플레이'],
     xmas: ['🎄', '메리 또잉마스', '크리스마스(12/24~25)에 1판'], santa: ['🎅', '산타 도우미', '모든 판 합쳐 선물상자 몬스터 10개 열기 (크리스마스)'],
-    dexU: ['🧑‍🔬', '또잉이 박사', '도감의 또잉이 58칸 모두 채우기 (마또 포함)'], dexM: ['🔬', '몬스터 박사', '도감의 일반 몬스터 60종 모두 잡기'],
+    dexU: ['🧑‍🔬', '또잉이 박사', '도감의 또잉이 58칸 모두 채우기 (다이아 포함)'], dexM: ['🔬', '몬스터 박사', '도감의 일반 몬스터 60종 모두 잡기'],
     fullBus: ['👥', '만원 버스', '5명 이상 단체전 1판 끝까지'], silver: ['🥈', '아깝다', '단체전 최종 순위 2등 3번'], host5: ['🎤', '방장님', '방을 만들어 단체전 5판 끝까지'],
     goldFish: ['🐟', '황금 낚시꾼', '등불 마을 연못에서 황금 물고기나 아기 고래 낚기'], research: ['🧪', '몬스터 연구가', '몬스터 하나를 연구 3단계까지 (도감에서 확인)'], space: ['🚀', '우주 비행사', '우주 정거장 맵 클리어'],
     grudge3: ['😤', '앙금 청산', '3단계(💢💢💢) 복수 몬스터 처치'], painter: ['🖌️', '화가', '화면 테마(수채화·네온) 모두 써 보기'],
     dexF: ['🎣', '물고기 박사', '도감의 낚시 13종 모두 낚기 (달빛 오징어는 밤에만)'],
-    mato: ['💠', '마또 장인', '마또 만들기 (같은 직업 레전더리 3마리 합성)'], mato4: ['🔷', '마또 사천왕', '서로 다른 직업 마또 4마리 동시에'],
-    matoAll: ['💎', '다이아 군단', '8직업 마또 1마리씩 동시에'], upGod: ['⚒️', '강화의 신', '고유 강화 하나를 30단계(최대)까지'],
-    dexMato: ['📘', '마또 도감', '도감의 마또 8종 모두 모으기'],
+    mato: ['💠', '다이아 장인', '다이아 만들기 (같은 직업 레전더리 3마리 합성)'], mato4: ['🔷', '다이아 사천왕', '서로 다른 직업 다이아 4마리 동시에'],
+    matoAll: ['💎', '다이아 군단', '8직업 다이아 1마리씩 동시에'], upGod: ['⚒️', '강화의 신', '고유 강화 하나를 5단계(최대)까지'],
+    dexMato: ['📘', '다이아 도감', '도감의 다이아 8종 모두 모으기'],
   };
   const NM_TIER = n => n >= 35 ? 4 : n >= 25 ? 3 : n >= 15 ? 2 : n >= 5 ? 1 : 0; // 칭호 개수 → 이름 색 (동·은·금·무지개)
   const repOf = p => (typeof p.rp === 'string' && ttl(p).includes(p.rp)) ? TITLES[p.rp][0] + ' ' : ''; // 대표 칭호 (가진 것만)

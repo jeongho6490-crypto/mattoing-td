@@ -93,7 +93,7 @@ table.hold td{padding:3px 2px;border-top:1px solid var(--line)}
 table.hold td.z{color:#465079}
 table.hold td.jn{text-align:left;color:var(--fg)}
 
-.up{display:grid;grid-template-columns:64px 1fr 1fr 1fr;gap:4px;align-items:center;font-size:12px}
+.up{display:grid;grid-template-columns:56px repeat(5,1fr);gap:4px;align-items:center;font-size:12px}
 .up .jn{color:var(--fg)}
 .up button{padding:4px 2px;font-size:11.5px;line-height:1.25;border-radius:8px}
 .up button small{color:var(--gem)}

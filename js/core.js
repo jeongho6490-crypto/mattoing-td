@@ -55,26 +55,26 @@
   const GRADES = [
     { n: '노멀', c: '#9aa3b2' }, { n: '커먼', c: '#4fbf6a' }, { n: '레어', c: '#4a90f0' },
     { n: '에픽', c: '#a864f0' }, { n: '유니크', c: '#f0a81c' }, { n: '레전더리', c: '#f0463c' },
-    { n: '히든', c: '#cfc8ff' }, // 검정 또잉이: 레전더리 8직업 1마리씩 + 목숨 10으로만 얻음
+    { n: '히든', c: '#cfc8ff' }, // 검정 또잉이: 다이아 8직업 1마리씩 + 목숨 10으로만 얻음
     { n: '무지개', c: '#ff9ee8' }, // 무지개 또잉이: 검정 또잉이 3마리 합성
-    { n: '마또', c: '#7ff0ff' }, // 마또: 같은 직업 레전더리 3마리 합성 (다이아색, 사거리 무제한, 직업마다 마또 스킬)
+    { n: '다이아', c: '#7ff0ff' }, // 다이아(레전더리 다음 등급, 인덱스만 8): 같은 직업 레전더리 3마리 합성 (사거리 무제한, 직업마다 다이아 스킬)
   ];
-  const HID_MUL = 1.3, RAIN_MUL = 4.5; // 무지개는 검정 3마리(1.3×3)보다 조금 더 셈
-  const MATO_MUL = 3.5, FAR = 2600; // FAR: 맵 전체 사거리 (히든·무지개·마또)
-  // 마또 스킬 [이름, 설명] — 직업 순서
+  const HID_MUL = 15, RAIN_MUL = 50; // 무지개는 검정 3마리(15×3)보다 조금 더 셈
+  const MATO_MUL = 3.5, FAR = 2600; // FAR: 맵 전체 사거리 (히든·무지개·다이아)
+  // 다이아 스킬 [이름, 설명] — 직업 순서
   const MATO_SK = [
     ['천 개의 검', '베는 수 ×2 · 처형 +50%'], ['화살비', '4번째 공격마다 모든 적에게 화살'], ['운석 낙하', '폭발 범위 ×1.6 · 연쇄 폭발 항상'],
     ['그림자 분신', '한 번에 두 번 찌르기 · 치명타 +20%'], ['궤도 포격', '공속 +30% · 보스 피해 ×1.5'], ['대지진', '충격파 반경 ×2 · 충격파도 기절 · 기절 +10%'],
     ['역병', '독 피해 ×1.5 · 번짐 반경 ×3'], ['용의 창', '관통 폭 ×1.5 · 취약 +20%'],
   ];
-  const UP_MAX = 30; // 고유 강화 최대 단계
-  const sellVal = u => u.g === 8 ? 40 * 32 * 3 : 40 * Math.pow(2, u.g); // 마또는 레전더리 3마리 값
+  const UP_MAX = 5; // 고유 강화 최대 단계
+  const sellVal = u => u.g === 8 ? 40 * 32 * 3 : 40 * Math.pow(2, u.g); // 다이아는 레전더리 3마리 값
   const DIFFS = [
     // m 체력 배율, spd 이동속도 배율(어려울수록 빠름), lv 시작 목숨(모두 50)
-    { n: '쉬움', m: 0.8, st: 60, spd: 0.95, lv: 50 }, { n: '보통', m: 1.15, st: 60, spd: 1, lv: 50 }, { n: '어려움', m: 2.05, st: 60, spd: 1.08, lv: 50 },
-    { n: '헬', m: 2.75, st: 60, spd: 1.15, lv: 50 }, { n: '나이트메어', m: 3.2, st: 70, spd: 1.22, lv: 50 }, { n: '익스트림', m: 3.45, st: 80, spd: 1.3, lv: 50 },
+    { n: '쉬움', m: 0.8, st: 150, spd: 0.95, lv: 50 }, { n: '보통', m: 1.15, st: 150, spd: 1, lv: 50 }, { n: '어려움', m: 2.05, st: 150, spd: 1.08, lv: 50 },
+    { n: '헬', m: 2.75, st: 150, spd: 1.15, lv: 50 }, { n: '나이트메어', m: 3.2, st: 150, spd: 1.22, lv: 50 }, { n: '익스트림', m: 3.45, st: 150, spd: 1.3, lv: 50 },
   ];
-  const SPEEDS = [1, 2, 3, 4, 6, 8];
+  const SPEEDS = [1, 2, 3, 4, 6, 8, 10, 20];
   const TRAITS = {
     fast: { i: '⚡', n: '질주', d: '이동속도 ×1.45, 체력 ×0.7' },
     giant: { i: '🪨', n: '거구', d: '이동속도 ×0.68, 체력 ×1.8' },
@@ -116,16 +116,16 @@
   ];
   const SP_CD = 300; // 특수보스 단계별 쿨타임 (게임시간 초)
 
-  // 직업 강화 b, c: [이름, 설명, 기본비용]
+  // 직업 고유 강화 1~4: [이름, 설명, 기본비용]
   const UPG = [
-    [['연속 베기', '베는 수 +1, 공격력 +20%', 300], ['처형', '체력 30% 이하 적에게 +25%, 공격력 +20%', 400]],
-    [['속사', '공속 +10%, 공격력 +10%', 250], ['관통 사격', '뒤에 있는 적 1마리 더 60% 피해', 500]],
-    [['광역 확대', '폭발 범위 +12%', 300], ['연쇄 폭발', '12% 확률로 한 번 더 폭발(60%)', 450]],
-    [['급소', '치명타 확률 +5%', 250], ['치명상', '치명타 피해 +0.4배', 350]],
-    [['철갑탄', '1장갑·2회피·3보호막 무시, 4~5단계 피해 +20%', 400], ['저격 조준', '보스 피해 +12%', 300]],
-    [['기절 타격', '기절 확률 +4%', 250], ['진동파', '주변 피해 (반경 40+15×단계)', 500]],
-    [['맹독', '독 피해 +25%', 250], ['산성 안개', '독이 주변으로 번짐 (반경 40+20×단계)', 500]],
-    [['넓은 창날', '관통 폭 +10', 300], ['긴 창대', '사거리 +10%', 300]],
+    [['연속 베기', '베는 수 +1, 공격력 +20%', 300], ['처형', '체력 30% 이하 적에게 +25%, 공격력 +20%', 400], ['검기', '사거리 +6%', 300], ['방패 파쇄', '보호막 추가 피해 +15%', 350]],
+    [['속사', '공속 +10%, 공격력 +10%', 250], ['관통 사격', '뒤에 있는 적 1마리 더 60% 피해', 500], ['매의 눈', '사거리 +6%', 300], ['강궁', '공격력 +15%', 350]],
+    [['광역 확대', '폭발 범위 +12%', 300], ['연쇄 폭발', '12% 확률로 한 번 더 폭발(60%)', 450], ['마력 증폭', '폭발 주변 피해 +5%p', 350], ['고속 영창', '공속 +8%', 350]],
+    [['급소', '치명타 확률 +5%', 250], ['치명상', '치명타 피해 +0.4배', 350], ['쾌속', '공속 +8%', 300], ['암살', '공격력 +15%', 350]],
+    [['철갑탄', '1장갑·2회피·3보호막 무시, 4~5단계 피해 +20%', 400], ['저격 조준', '보스 피해 +12%', 300], ['대구경', '공격력 +15%', 350], ['급속 장전', '공속 +8%', 350]],
+    [['기절 타격', '기절 확률 +4%', 250], ['진동파', '주변 피해 (반경 40+15×단계)', 500], ['강철 주먹', '공격력 +15%', 350], ['충격 증폭', '진동파 피해 +8%p', 300]],
+    [['맹독', '독 피해 +25%', 250], ['산성 안개', '독이 주변으로 번짐 (반경 40+20×단계)', 500], ['지속 독', '독·둔화 지속 +0.3초', 300], ['마비 독', '둔화 +3%p', 300]],
+    [['넓은 창날', '관통 폭 +10', 300], ['긴 창대', '사거리 +10%', 300], ['예리한 창끝', '공격력 +15%', 350], ['약점 노출', '취약 +3%p', 350]],
   ];
   const UP_STEP = [1, 2, 3.5, 5.5, 8];
   function upCost(g, j, k) {
@@ -175,13 +175,13 @@
     { id: 'c22', k: 'combo', n: '레전더리 군단', d: '레전더리 5마리 동시에', ok: c => gsum(c, 5) >= 5, rw: { gems: 60 } },
     { id: 'c23', k: 'combo', n: '쌍둥이 전설', d: '같은 직업 레전더리 2마리', ok: c => c.some(r => r[5] >= 2), rw: { gems: 40 } },
     { id: 'c24', k: 'combo', n: '검은 형제', d: '검정 또잉이 2마리 동시에', ok: c => gsum(c, 6) >= 2, rw: { gems: 80 } },
-    { id: 'c25', k: 'combo', n: '첫 마또', d: '마또 1마리 (같은 직업 레전더리 3마리 합성)', ok: c => gsum(c, 8) >= 1, rw: { gems: 60 } },
-    { id: 'c26', k: 'combo', n: '마또 콤비', d: '서로 다른 직업 마또 2마리', ok: c => c.filter(r => r[8]).length >= 2, rw: { gems: 100 } },
-    { id: 'c27', k: 'combo', n: '마또 사천왕', d: '서로 다른 직업 마또 4마리', ok: c => c.filter(r => r[8]).length >= 4, rw: { gems: 200 } },
-    { id: 'c28', k: 'combo', n: '검정과 다이아', d: '검정 또잉이 + 마또 동시에', ok: c => gsum(c, 6) && gsum(c, 8), rw: { gems: 120 } },
+    { id: 'c25', k: 'combo', n: '첫 다이아', d: '다이아 1마리 (같은 직업 레전더리 3마리 합성)', ok: c => gsum(c, 8) >= 1, rw: { gems: 60 } },
+    { id: 'c26', k: 'combo', n: '다이아 콤비', d: '서로 다른 직업 다이아 2마리', ok: c => c.filter(r => r[8]).length >= 2, rw: { gems: 100 } },
+    { id: 'c27', k: 'combo', n: '다이아 사천왕', d: '서로 다른 직업 다이아 4마리', ok: c => c.filter(r => r[8]).length >= 4, rw: { gems: 200 } },
+    { id: 'c28', k: 'combo', n: '검정과 다이아', d: '검정 또잉이 + 다이아 동시에', ok: c => gsum(c, 6) && gsum(c, 8), rw: { gems: 120 } },
   );
   [[1, { gold: 2000 }], [3, { gems: 100 }], [6, { gems: 200 }]].forEach(([goal, rw]) =>
-    MISSIONS.push({ id: 'mato' + goal, k: 'cum', n: '마또 장인 ' + goal, d: '한 판에 마또 ' + goal + '마리 만들기', key: 'mato', goal, rw }));
+    MISSIONS.push({ id: 'mato' + goal, k: 'cum', n: '다이아 장인 ' + goal, d: '한 판에 다이아 ' + goal + '마리 만들기', key: 'mato', goal, rw }));
   // 도전 미션: 조건을 해내면 완료
   [['x1', '속전속결', '일반 웨이브를 시작 20초 안에 하나도 안 놓치고 전멸 (게임 시간)', g => g.st.quick, { gems: 10 }],
     ['x2', '보스 순삭', '보스를 등장 10초 안에 처치 (게임 시간)', g => g.st.bossFast, { gems: 20 }],
@@ -195,8 +195,8 @@
     ['x10', '보석 부자', '보석 150개 모으기', g => g.gems >= 150, { gold: 1500 }],
     ['x11', '행운의 7,700', '골드를 정확히 7,700으로 맞추기', g => g.st.lucky, { gems: 30 }],
     ['x12', '강화 장인', '한 직업의 고유 강화 2개를 모두 5단계', g => g.up.some(r => r[1] >= 5 && r[2] >= 5), { gold: 2000 }],
-    ['x13', '강화 달인', '고유 강화 하나를 15단계', g => g.up.some(r => r[1] >= 15 || r[2] >= 15), { gems: 100 }],
-    ['x14', '강화 신', '고유 강화 하나를 30단계(최대)', g => g.up.some(r => r[1] >= UP_MAX || r[2] >= UP_MAX), { gems: 300 }],
+    ['x13', '강화 달인', '한 직업의 고유 강화 3개를 모두 5단계(최대)', g => g.up.some(r => r.slice(1).filter(v => v >= UP_MAX).length >= 3), { gems: 100 }],
+    ['x14', '강화 신', '한 직업의 고유 강화 4개를 모두 5단계(최대)', g => g.up.some(r => r.slice(1).every(v => v >= UP_MAX)), { gems: 300 }],
   ].forEach(([id, n, d, ok, rw]) => MISSIONS.push({ id, k: 'chal', n, d, ok, rw }));
   // 추가 누적 미션
   [[10, { gold: 300 }], [30, { gold: 800 }]].forEach(([goal, rw]) => MISSIONS.push({ id: 'sell' + goal, k: 'cum', n: '판매 ' + goal, d: '또잉이 ' + goal + '마리 판매', key: 'sells', goal, rw }));
@@ -223,7 +223,7 @@
     ['h13', '소원을 말해봐', '한 판에 별똥별 5개 잡기', g => g.st.stars >= 5, { gems: 30 }],
     ['h14', '유령 사냥꾼', '한 판에 반딧불 유령 5마리 처치', g => g.st.ghost >= 5, { gems: 30 }],
     ['h15', '자정의 사냥꾼', '자정의 박쥐 왕 처치', g => g.st.midKill, { gems: 50 }],
-    ['h16', '마또 올스타', '8직업 마또 1마리씩 동시에', (g, c) => all8(c, 8), { gems: 500 }],
+    ['h16', '다이아 올스타', '8직업 다이아 1마리씩 동시에', (g, c) => all8(c, 8), { gems: 500 }],
   ].forEach(([id, n, d, ok, rw]) => MISSIONS.push({ id, k: 'secret', n, d, ok, rw }));
 
   // 웨이브 카드: 보스 스테이지를 넘길 때마다 3장 중 1장. 등급 c 일반 / r 희귀 / l 전설 / x 도박(위험+보상)
@@ -344,15 +344,13 @@
   }
 
   // ---------- 스테이지 (특성은 스테이지 번호로 고정 시드 → 모두에게 같음) ----------
-  // 무한 모드(mode 1): 60까지는 보통과 같고, 이후 체력 ×1.08/스테이지, 10스테이지마다 특성 +1·속도 +3%, 몬스터는 ★단계로 반복
+  // 60 이후(일반 모드 150까지·무한 모드 계속): 체력 ×1.03/스테이지, 10스테이지마다 특성 +1·속도 +3%, 몬스터는 ★단계로 반복
   const INF_BOSS = [10, 20, 30, 40, 50, 60];
   function buildStage(di, hpPct, s, inf, night) {
-    const D = DIFFS[di], N = inf ? Infinity : D.st, over = inf ? Math.max(0, s - 60) : 0;
+    const D = DIFFS[di], N = inf ? Infinity : D.st, over = Math.max(0, s - 60);
     const bossMon = { 10: 10, 20: 20, 30: 30, 40: 40, 50: 50, 60: 60 };
-    if (!inf && N === 70) Object.assign(bossMon, { 60: 30, 70: 60 });
-    if (!inf && N === 80) Object.assign(bossMon, { 60: 30, 70: 50, 80: 60 });
     const r = rngMaker(9001 + s * 7919), boss = s % 10 === 0, last = s === N;
-    let hp = 150 * Math.pow(1.1, s - over - 1) * Math.pow(1.08, over) * D.m * hpPct / 100;
+    let hp = 150 * Math.pow(1.1, s - over - 1) * Math.pow(1.03, over) * D.m * hpPct / 100;
     const pool = boss ? ['shield', 'regen', 'armor', 'split', 'rage', 'evade'] : Object.keys(TRAITS);
     for (let i = pool.length - 1; i > 0; i--) { const k = Math.floor(r() * (i + 1)); [pool[i], pool[k]] = [pool[k], pool[i]]; }
     const want = over ? (boss ? 2 : 3) + Math.floor(over / 10)
@@ -372,8 +370,8 @@
     else hp *= tr.giant ? 1.8 : tr.fast ? 0.7 : tr.swarm ? 0.55 : 1;
     const spdM = Math.min(2, 1 + 0.03 * Math.floor(over / 10));
     return {
-      s, boss, last, tr, hp, shadow, sh: tr.shield ? hp * (boss ? 0.5 : 0.6) : 0, star: inf ? Math.floor((s - 1) / 60) : 0,
-      mon: shadow ? 62 : boss ? (over ? INF_BOSS[(s / 10 - 7) % 6] : bossMon[s]) : s <= 60 ? s : inf ? (Math.floor((s - 61) / 10) % 6) * 10 + (s - 1) % 10 + 1 : 51 + (s - 1) % 10,
+      s, boss, last, tr, hp, shadow, sh: tr.shield ? hp * (boss ? 0.5 : 0.6) : 0, star: Math.floor((s - 1) / 60),
+      mon: shadow ? 62 : boss ? (over ? INF_BOSS[(s / 10 - 7) % 6] : bossMon[s]) : s <= 60 ? s : (Math.floor((s - 61) / 10) % 6) * 10 + (s - 1) % 10 + 1,
       count: boss ? 1 : Math.round((s <= 30 ? 20 : 24) * (tr.swarm ? 1.7 : 1)),
       spd: (boss ? 62 : 130 * (tr.fast ? 1.45 : 1) * (tr.giant ? 0.68 : 1)) * spdM * D.spd,
       gap: tr.swarm ? 0.39 : 0.65,
@@ -387,7 +385,7 @@
 
   // ---------- 상태 ----------
   function create(opt) {
-    const o = Object.assign({ night: false, xmas: false, winter: false, diff: 1, mode: 0, gold0: 600, goldStage: 200, wait: 10, hpPct: 100, speed: 2, test: false, seed: (Date.now() ^ (Math.random() * 1e9)) >>> 0 }, opt);
+    const o = Object.assign({ night: false, xmas: false, winter: false, diff: 1, mode: 0, gold0: 1500, goldStage: 500, wait: 10, hpPct: 100, speed: 2, test: false, seed: (Date.now() ^ (Math.random() * 1e9)) >>> 0 }, opt);
     const g = {
       o, night: !!o.night, rng: rngMaker(o.seed), stages: [], N: o.mode ? Infinity : DIFFS[o.diff].st, exStage: null, trueEnd: false, hidOffered: false,
       stage: 1, phase: 'wait', timer: o.wait, speed: o.speed, time: 0,
@@ -397,7 +395,7 @@
         leg: 0, refund: 0, spCd: 1, exec: 0, slow: 0, hidDisc: 0, luck: 0, twin: 0, debt: 0, rush: 0, setDone: JOBS.map(() => 0) },
       cards: null, cardsN: 0, cardLog: [], rerolls: 3, bossCut: 0, xmas: !!o.xmas, wseed: (o.wseed != null ? o.wseed : Math.imul(o.seed, 2654435761)) >>> 0,
       mascJ: o.seed % 8, mascT: 40, boltT: 12, mapId: M.id, bless: [], shop: null, potT: 0,
-      uid: 1, eid: 1, up: JOBS.map(() => [0, 0, 0]), picks: [], spCd: [0, 0, 0, 0, 0], auto: false, autoT: 0, mT: 0,
+      uid: 1, eid: 1, up: JOBS.map(() => [0, 0, 0, 0, 0]), picks: [], spCd: [0, 0, 0, 0, 0], auto: false, autoT: 0, mT: 0,
       st: { kills: 0, boss: 0, draws: 0, merges: 0, ups: 0, streak: 0, sp: 0, clutch: 0, sellLeg: 0, konami: 0, hidden: 0, shiny: 0, golden: 0, sells: 0, quick: 0, bossFast: 0, infSt: 0, spk1: 0, spk2: 0, spk3: 0, spk4: 0, spk5: 0, maxU: 0, bossLeak: 0, lucky: 0, fake: 0, rainbow: 0, mato: 0, shadow: 0, ghost: 0, stars: 0, midnight: 0, midKill: 0, gifts: 0, cardsUsed: 0 }, leaked: false,
       mdone: {}, mready: {}, dps: [], ev: [], over: null, seen: {}, fishS: 0, gq: [], gqN: [], gqT: 0,
     };
@@ -489,13 +487,13 @@
     toast(g, '🌈 무지개 또잉이 탄생!');
     return true;
   }
-  function mergeMato(g, i, quiet) { // 같은 직업 레전더리 3마리 → 그 직업 마또
+  function mergeMato(g, i, quiet) { // 같은 직업 레전더리 3마리 → 그 직업 다이아
     const u = g.slots[i], ks = g.slots.map((v, x) => v && x !== i && v.j === u.j && v.g === 5 ? x : -1).filter(x => x >= 0).slice(0, 2);
-    if (ks.length < 2) { if (!quiet) toast(g, `${JOBS[u.j].n} 레전더리 3마리가 있어야 ${JOBS[u.j].n} 마또가 돼요`); return false; }
+    if (ks.length < 2) { if (!quiet) toast(g, `${JOBS[u.j].n} 레전더리 3마리가 있어야 다이아 ${JOBS[u.j].n}(이)가 돼요`); return false; }
     for (const x of ks.concat(i)) g.slots[x] = null;
     place(g, u.j, 8, i);
     g.st.merges++; g.st.mato++; ev(g, 'merge', { i, G: 8 }); ev(g, 'mato', { i, j: u.j });
-    toast(g, `💎 ${JOBS[u.j].n} 마또 탄생! 마또 스킬: ${MATO_SK[u.j][0]}`);
+    toast(g, `💎 다이아 ${JOBS[u.j].n} 탄생! 다이아 스킬: ${MATO_SK[u.j][0]}`);
     return true;
   }
   function mergeRandom(g, i) {
@@ -535,13 +533,13 @@
   }
   function swap(g, a, b) { [g.slots[a], g.slots[b]] = [g.slots[b], g.slots[a]]; }
 
-  // 히든 직업: 레전더리 8직업 1마리씩 소모 + 목숨 10(무한 모드 1, 검은 할인 있으면 0) → 검정 또잉이 (목숨이 대가 이하면 불가)
+  // 히든 직업: 다이아 8직업 1마리씩 소모 + 목숨 10(무한 모드 1, 검은 할인 있으면 0) → 검정 또잉이 (목숨이 대가 이하면 불가)
   const hidCost = g => g.o.mode ? (g.buff.hidDisc ? 0 : 1) : Math.max(1, 10 - g.buff.hidDisc);
-  const canHidden = g => !g.over && g.lives > hidCost(g) && JOBS.every((_, j) => g.slots.some(u => u && u.j === j && u.g === 5));
+  const canHidden = g => !g.over && g.lives > hidCost(g) && JOBS.every((_, j) => g.slots.some(u => u && u.j === j && u.g === 8));
   function unlockHidden(g) {
-    if (!canHidden(g)) { toast(g, g.lives <= hidCost(g) ? `목숨이 ${hidCost(g)}보다 많아야 열 수 있어요` : '8직업 레전더리가 1마리씩 필요해요'); return false; }
+    if (!canHidden(g)) { toast(g, g.lives <= hidCost(g) ? `목숨이 ${hidCost(g)}보다 많아야 열 수 있어요` : '8직업 다이아가 1마리씩 필요해요'); return false; }
     let at = -1;
-    for (let j = 0; j < JOBS.length; j++) { const i = g.slots.findIndex(u => u && u.j === j && u.g === 5); if (at < 0) at = i; g.slots[i] = null; }
+    for (let j = 0; j < JOBS.length; j++) { const i = g.slots.findIndex(u => u && u.j === j && u.g === 8); if (at < 0) at = i; g.slots[i] = null; }
     place(g, 0, 6, at);
     g.lives -= hidCost(g); g.st.hidden++; ev(g, 'hidden', { i: at });
     return true;
@@ -610,7 +608,7 @@
   // ---------- 유닛 능력치 (등급·강화 반영) ----------
   const T4 = (G, a, b, base = 1) => G === 4 ? a : G === 5 ? b : base;
   function ustat(g, u, i) {
-    const J = JOBS[u.j], mato = u.g === 8, G = mato ? 5 : u.g, [a, b, c] = g.up[u.j];
+    const J = JOBS[u.j], mato = u.g === 8, G = mato ? 5 : u.g, [a, b, c, d = 0, e = 0] = g.up[u.j];
     const s = { dmg: J.dmg * Math.pow(2.4, G) * (1 + 0.15 * a), rate: J.as, r: J.r };
     switch (u.j) {
       case 0: s.n = [3, 3, 3, 3, 4, 6][G] + b; s.dmg *= (1 + 0.2 * b) * (1 + 0.2 * c); s.r *= T4(G, 1.15, 1.3);
@@ -627,6 +625,16 @@
         s.r *= T4(G, 1.1, 1.2); break;
       case 7: s.w = T4(G, 52, 62, 40) + 10 * b; s.vuln = [0.08, 0.12, 0.17, 0.22, 0.29, 0.38][G]; s.both = G === 5;
         s.r *= T4(G, 1.2, 1.4) * (1 + 0.1 * c); break;
+    }
+    switch (u.j) { // 고유 3·4
+      case 0: s.r *= 1 + 0.06 * d; s.shB += 0.15 * e; break;
+      case 1: s.r *= 1 + 0.06 * d; s.dmg *= 1 + 0.15 * e; break;
+      case 2: s.splash += 0.05 * d; s.rate *= 1 + 0.08 * e; break;
+      case 3: s.rate *= 1 + 0.08 * d; s.dmg *= 1 + 0.15 * e; break;
+      case 4: s.dmg *= 1 + 0.15 * d; s.rate *= 1 + 0.08 * e; break;
+      case 5: s.dmg *= 1 + 0.15 * d; s.waveP += 0.08 * e; break;
+      case 6: s.pdur += 0.3 * d; s.slow = Math.max(0.2, s.slow - 0.03 * e); break;
+      case 7: s.dmg *= 1 + 0.15 * d; s.vuln += 0.03 * e; break;
     }
     if ((g.night || M.lit) && i != null && LIT[i]) s.r *= 1.1;
     if (i != null && g.bless.includes(i)) s.dmg *= 1.2; // ✨ 축복 칸
@@ -769,7 +777,7 @@
   // jj·G로 다른 직업/등급처럼 공격 가능 (히든 = 8직업 레전더리 공격 × HID_MUL). 피해 기록은 u에
   function attack(g, u, i, jj = u.j, G = u.g, mul = 1) {
     const [x, y] = SLOTS[i], s = ustat(g, { j: jj, g: G }, i);
-    s.dmg *= mul; if (u.g >= 6) s.r = FAR; // 히든·무지개·마또는 모든 공격이 맵 전체 사거리
+    s.dmg *= mul; if (u.g >= 6) s.r = FAR; // 히든·무지개·다이아는 모든 공격이 맵 전체 사거리
     let tg = null, inR = null;
     if (jj === 4) {
       let best = -1;
@@ -1059,8 +1067,8 @@
     startNow(g) { if (g.phase === 'wait') g.timer = 0; },
     killAll(g) { for (const e of g.en) if (!e.dead) kill(g, e, null); },
     heal(g) { g.lives = g.lives0; },
-    upMax(g) { g.up = JOBS.map(() => [20, 5, 5]); },
-    upReset(g) { g.up = JOBS.map(() => [0, 0, 0]); },
+    upMax(g) { g.up = JOBS.map(() => [20, UP_MAX, UP_MAX, UP_MAX, UP_MAX]); },
+    upReset(g) { g.up = JOBS.map(() => [0, 0, 0, 0, 0]); },
   };
 
   root.TD = {

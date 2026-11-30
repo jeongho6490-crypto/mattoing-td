@@ -18,7 +18,7 @@ function play(diff, seed, extra) {
     while (g.gold >= 100 && TD.draw(g, true));
     TD.mergeAll(g);
     for (let i = 0; i < TD.NS; i++) if (g.slots[i] && g.slots[i].g < 5 && g.slots.filter(u => u && u.g === g.slots[i].g).length >= 3) TD.mergeRandom(g, i);
-    for (let j = 0; j < 8; j++) for (let k = 0; k < 3; k++) if (g.gems >= TD.upCost(g, j, k)) TD.upgrade(g, j, k);
+    for (let j = 0; j < 8; j++) for (let k = 0; k < 5; k++) if (g.gems >= TD.upCost(g, j, k)) TD.upgrade(g, j, k);
     for (let k = 0; k < 5; k++) if (g.spCd[k] <= 0 && g.stage > 10 * (k + 1)) TD.summonSpecial(g, k);
     TD.claimAll(g);
     while (g.picks.length && TD.pick(g, 4));
@@ -76,24 +76,24 @@ for (const [diff, seed] of [[0, 1], [1, 2], [3, 3]]) {
   assert(b.over === 'lose' && b.stage > 60, '무한 모드는 탈락으로만 끝남, 도달 ' + b.stage);
   console.log('무한(쉬움): ' + b.stage + '스테이지에서 탈락');
 }
-// 히든 직업: 8직업 레전더리 1마리씩 → 제안 → 열면 목숨 -10, 레전더리 소모, 검정 또잉이가 피해를 줌
+// 히든 직업: 8직업 다이아 1마리씩 → 제안 → 열면 목숨 -10, 레전더리 소모, 검정 또잉이가 피해를 줌
 {
   const g = TD.create({ seed: 11 });
-  for (let j = 0; j < 8; j++) TD.test.place(g, j, 5);
+  for (let j = 0; j < 8; j++) TD.test.place(g, j, 8);
   TD.step(g, TD.STEP);
   assert(g.ev.some(e => e.t === 'hiddenOffer'), '히든 제안');
   assert(TD.unlockHidden(g) && g.lives === 40, '히든 열기');
-  assert(g.slots.filter(Boolean).length === 1 && g.slots.find(Boolean).g === 6, '레전더리 소모 → 히든 1');
+  assert(g.slots.filter(Boolean).length === 1 && g.slots.find(Boolean).g === 6, '다이아 소모 → 히든 1');
   g.timer = 0; for (let n = 0; n < 30 * 15; n++) TD.step(g, TD.STEP);
   assert(g.slots.find(Boolean).dmg > 0 || g.st.kills > 0, '히든이 공격함');
   const h = TD.create({ seed: 12 }); h.lives = 10;
-  for (let j = 0; j < 8; j++) TD.test.place(h, j, 5);
+  for (let j = 0; j < 8; j++) TD.test.place(h, j, 8);
   assert(!TD.canHidden(h) && !TD.unlockHidden(h), '목숨 10 이하면 불가');
   const f = TD.create({ seed: 13, mode: 1 }); f.lives = 10;
-  for (let j = 0; j < 8; j++) TD.test.place(f, j, 5);
+  for (let j = 0; j < 8; j++) TD.test.place(f, j, 8);
   assert(TD.unlockHidden(f) && f.lives === 9, '무한 모드는 목숨 1');
   const f2 = TD.create({ seed: 13, mode: 1 }); f2.buff.hidDisc = 3; f2.lives = 1;
-  for (let j = 0; j < 8; j++) TD.test.place(f2, j, 5);
+  for (let j = 0; j < 8; j++) TD.test.place(f2, j, 8);
   assert(TD.unlockHidden(f2) && f2.lives === 1, '무한 모드 검은 할인이면 목숨 0');
 }
 // 반짝 또잉이: 재료로 쓰면 한 등급 더
@@ -243,7 +243,7 @@ for (const [diff, seed] of [[0, 1], [1, 2], [3, 3]]) {
   // 할인권·쌍둥이
   const tw = TD.create({ seed: 60 }); tw.buff.twin = 1; TD.test.place(tw, 2, 1); TD.test.place(tw, 2, 1);
   TD.mergeSame(tw, tw.slots.findIndex(Boolean)); assert(tw.slots.filter(u => u && u.g === 2).length === 2 && tw.buff.twin === 0, '쌍둥이 합성');
-  const ch = TD.create({ seed: 61 }); ch.buff.cheap = 2; TD.draw(ch); TD.draw(ch); TD.draw(ch); assert(ch.gold === 600 - 80 - 80 - 100, '뽑기 할인권');
+  const ch = TD.create({ seed: 61 }); ch.buff.cheap = 2; TD.draw(ch); TD.draw(ch); TD.draw(ch); assert(ch.gold === ch.o.gold0 - 80 - 80 - 100, '뽑기 할인권');
   const a = TD.create({ seed: 53 }), b = TD.create({ seed: 53 }); a.cards = [{ k: 1, j: 2 }]; TD.chooseCard(a, 0);
   assert(Math.abs(TD.ustat(a, { j: 2, g: 0 }).dmg / TD.ustat(b, { j: 2, g: 0 }).dmg - 1.25) < 1e-9, '특훈 +25%');
   const c = TD.create({ seed: 54 }); c.bossCut = 1; c.stage = 10; TD.test.startNow(c);
@@ -362,7 +362,7 @@ for (const [diff, seed] of [[0, 1], [1, 2], [3, 3]]) {
   const g = TD.create({ seed: 5 }); g.gold = 900; const m0 = g.gems;
   assert(TD.buyGems(g) && g.gold === 400 && g.gems === m0 + 10 && !TD.buyGems(g), '보석 사기');
 }
-{ // 마또: 같은 직업 레전더리 3마리 → 마또, 사거리 맵 전체, 강화 30단계
+{ // 다이아: 같은 직업 레전더리 3마리 → 다이아, 사거리 맵 전체, 고유 강화 5단계
   const g = TD.create({ seed: 6 });
   TD.test.place(g, 0, 5); TD.test.place(g, 0, 5); TD.test.place(g, 1, 5); const a = g.slots.findIndex(u => u && u.j === 0);
   assert(!TD.mergeSame(g, a, true), '레전더리 2마리로는 마또 안 됨');
@@ -374,7 +374,8 @@ for (const [diff, seed] of [[0, 1], [1, 2], [3, 3]]) {
   assert(TD.sellVal(g.slots[a]) === 3840, '마또 판매가');
   const u = TD.unsnap(TD.snap(g)).units[a]; assert(u.j === 0 && u.g === 8, '관전 압축');
   g.gems = 1e7; let n = 0; while (TD.upgrade(g, 2, 1)) n++;
-  assert(n === TD.UP_MAX && g.up[2][1] === 30, '고유 강화 30단계');
+  assert(n === TD.UP_MAX && g.up[2][1] === 5, '고유 강화 5단계');
+  const r0 = TD.ustat(g, { j: 2, g: 5 }).rate; n = 0; while (TD.upgrade(g, 2, 4)) n++; assert(n === 5 && Math.abs(TD.ustat(g, { j: 2, g: 5 }).rate - r0 * 1.4) < 1e-9, '고유 4 강화: 공속 +40%');
   for (let j = 0; j < 8; j++) TD.test.place(g, j, 8);
   TD.test.startNow(g); for (let k = 0; k < 900; k++) TD.step(g, TD.STEP);
   assert(g.st.kills > 0 && g.slots.every(v => !v || Number.isFinite(v.dmg)), '마또 8직업 공격');
